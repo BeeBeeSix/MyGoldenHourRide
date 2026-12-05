@@ -251,7 +251,9 @@
   <div><b id="h-sp">0:00</b><span>time</span></div>
   <div><b id="h-gr">0.0</b><span>gradient %</span></div>
   <div><b id="h-di">0.00</b><span>km</span></div>
-  <div id="h-gear" hidden><b id="h-ge">6</b><span>gear</span></div>
+  <div id="h-cad" hidden><b id="h-cd">–</b><span>rpm</span></div>
+  <div id="h-hr" hidden><b id="h-hb">–</b><span>bpm</span></div>
+  <div id="h-gear" hidden><b id="h-ge">6</b><span id="h-gel">gear</span></div>
   <div id="h-pacer" hidden><b id="h-gap">0 s</b><span id="h-pw2">pacer</span></div>
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
 </div>
@@ -268,6 +270,9 @@
 <div id="menu" hidden>
   <div class="scroll">
     <div class="row" id="gearrow" hidden title="Virtual gear for a smart trainer. Also the . and , keys, or say “gear up”, “gear down” or “gear four”."><span class="k">Gear</span><span class="stepper"><button id="gless" aria-label="Gear down">−</button><output id="gval">6</output><button id="gmore" aria-label="Gear up">+</button></span></div>
+    <div class="row" id="autorow" hidden title="Changes gear for you from your cadence: down when it stays too low, up when it stays too high. Also say “auto” or “manual”. Changing gear yourself still works."><span class="k">Auto gears</span><button class="switch" id="autosw" role="switch" aria-checked="false" aria-label="Auto gears"></button></div>
+    <div class="row" id="autolo" hidden title="Auto gears go down a gear when your cadence stays below this."><span class="k">Down below</span><span class="stepper"><button id="alless" aria-label="Lower">−</button><output id="alval">60 rpm</output><button id="almore" aria-label="Higher">+</button></span></div>
+    <div class="row" id="autohi" hidden title="Auto gears go up a gear when your cadence stays above this."><span class="k">Up above</span><span class="stepper"><button id="ahless" aria-label="Lower">−</button><output id="ahval">90 rpm</output><button id="ahmore" aria-label="Higher">+</button></span></div>
     <div class="row" id="hills" hidden title="How much of each hill a smart trainer makes you feel. Turn it down if the climbs are too hard; 0 % is flat."><span class="k">Hills</span><span class="stepper"><button id="hless" aria-label="Make hills easier">−</button><output id="hval">50 %</output><button id="hmore" aria-label="Make hills harder">+</button></span></div>
     <div class="row" id="pwrkeys" hidden title="How hard you are pedalling, while no trainer is connected. Also the ↑ and ↓ keys."><span class="k">Power</span><span class="stepper"><button id="pwless" aria-label="Less power">−</button><output id="pwrval2">220 W</output><button id="pwmore" aria-label="More power">+</button></span></div>
     <div class="row" id="pwrrow" hidden title="Your power when no trainer is connected."><span class="k">Power</span><span class="slide"><input id="pwr" type="range" min="0" max="600" step="5" value="220" aria-label="Power in watts"><output id="pwrval">220 W</output></span></div>
@@ -320,6 +325,7 @@
 <div id="log" hidden></div>
 <div id="devices" hidden role="dialog" aria-label="Connect bike">
   <div class="dev"><div class="t"><b>Trainer</b><span id="ds-trainer">Not connected</span></div><button id="bt">Connect</button></div>
+  <div class="dev"><div class="t"><b>Heart rate</b><span id="ds-hr">Not connected</span></div><button id="hrbt" title="A Bluetooth heart rate strap or watch, such as a Wahoo TICKR">Connect</button></div>
   <div class="dev"><div class="t"><b>Voice</b><span id="ds-voice">Off</span></div><button id="voice" title="Say: rain, mist, overcast, sunny, skip, back, stop, carry on, hide or show. For a smart trainer: gear up, gear down, a gear number such as “four” or “gear four”, easier, harder, flat, full">Turn on</button></div>
 </div>
 <div id="toast"></div>
@@ -329,12 +335,13 @@
 <div id="lapsay" aria-live="polite"><small id="lapsay-a"></small><b id="lapsay-b"></b></div>
 <div id="help" hidden role="dialog" aria-label="Help">
   <h3>Riding</h3>
-  <p>Click <b>Connect bike</b> at the top right, connect your trainer and pedal. It needs Chrome or Edge. With no trainer, set your power with the slider in the menu.</p>
+  <p>Click <b>Connect bike</b> at the top right, connect your trainer and pedal. It needs Chrome or Edge. With no trainer, set your power with the slider in the menu. A Bluetooth heart rate strap (a Wahoo TICKR, say) connects from the same panel, and cadence shows once your trainer sends it.</p>
   <h3>Say it</h3>
   <p>Turn on <b>Voice</b> from the same place, then say:</p>
   <dl>
     <dt>Weather</dt><dd>“rain”, “mist”, “overcast”, “sunny”</dd>
     <dt>Gears</dt><dd>“gear up”, “gear down”, “gear four”</dd>
+    <dt>Auto gears</dt><dd>“auto”, “manual”</dd>
     <dt>Hills</dt><dd>“easier”, “harder”</dd>
     <dt>Move</dt><dd>“skip”, “back”</dd>
     <dt>Ghost</dt><dd>“ghost”, “ghost off”</dd>
@@ -3562,10 +3569,11 @@ const nztmToLatLon = (E, N) => {
 };
 const rideFile = () => {
   const iso = t => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z'), pts = st.track, t0 = pts[0][0];
-  const body = pts.map(([t, x, y, z, d, v, w]) => {
+  const body = pts.map(([t, x, y, z, d, v, w, hr, cad]) => {
     let pos = '';
     if (real && real.origin) { const [la, lo] = (real.epsg === 2193 ? nztmToLatLon : bngToLatLon)(real.origin[0] + x, real.origin[1] - z); pos = `<Position><LatitudeDegrees>${la.toFixed(6)}</LatitudeDegrees><LongitudeDegrees>${lo.toFixed(6)}</LongitudeDegrees></Position>`; }
     return `<Trackpoint><Time>${iso(t)}</Time>${pos}<AltitudeMeters>${y.toFixed(1)}</AltitudeMeters><DistanceMeters>${d.toFixed(1)}</DistanceMeters>`
+      + (hr > 0 ? `<HeartRateBpm><Value>${Math.min(255, hr)}</Value></HeartRateBpm>` : '') + (cad >= 0 ? `<Cadence>${Math.min(254, cad)}</Cadence>` : '')       // in the schema's order, and left out when there was no reading
       + `<Extensions><ns3:TPX><ns3:Speed>${v.toFixed(2)}</ns3:Speed><ns3:Watts>${Math.round(w)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -3727,6 +3735,47 @@ function bikeDataPower(d) {
   if (f & 0x20) o += 2;
   return o + 2 <= d.byteLength ? d.getInt16(o, true) : null;
 }
+/* vitals: parsers */
+const vitals = { cad: 0, cadAt: 0, hr: 0, hrAt: 0 };           // cadence (rpm) and heart rate (bpm), with when each was last heard
+const setCad = rpm => { vitals.cad = rpm; vitals.cadAt = performance.now(); };
+// Indoor Bike Data cadence: the same walk as power, stopping at bit 2. Half-rpm units. Null when this packet has none.
+function bikeDataCadence(d) {
+  if (d.byteLength < 2) return null;
+  const f = d.getUint16(0, true);
+  if (!(f & 0x04)) return null;
+  let o = 2;
+  if (!(f & 0x01)) o += 2;
+  if (f & 0x02) o += 2;
+  return o + 2 <= d.byteLength ? d.getUint16(o, true) / 2 : null;
+}
+// Cycling Power Measurement carries no cadence as such: it has the crank's total revolutions and the time of the last one (1/1024 s),
+// so cadence is the revolutions since the last packet over the time they took. No new revolution for 2 s means the pedals have stopped.
+const crankLast = { revs: -1, time: 0, at: 0 };
+function cpsCadence(d) {
+  if (d.byteLength < 4) return null;
+  const f = d.getUint16(0, true);
+  if (!(f & 0x20)) return null;
+  let o = 4;
+  if (f & 0x01) o += 1;      // pedal power balance
+  if (f & 0x04) o += 2;      // accumulated torque
+  if (f & 0x10) o += 6;      // wheel revolution data
+  if (o + 4 > d.byteLength) return null;
+  const revs = d.getUint16(o, true), time = d.getUint16(o + 2, true), now = performance.now(), c = crankLast;
+  const first = c.revs < 0, dt = (time - c.time) & 0xFFFF, dr = (revs - c.revs) & 0xFFFF;
+  let out = null;
+  if (!first) { if (dt > 0) out = dr / (dt / 1024) * 60; else if (now - c.at > 2000) out = 0; }
+  if (first || dt > 0) { c.revs = revs; c.time = time; c.at = now; }
+  return out !== null && out > 250 ? null : out;
+}
+// Heart Rate Measurement: a flags byte, then the rate as one byte, or two when bit 0 is set. 0 when the strap says it has no skin contact.
+function heartRate(d) {
+  const f = d.getUint8(0);
+  if ((f & 0x04) && !(f & 0x02)) return 0;
+  return f & 0x01 ? d.getUint16(1, true) : d.getUint8(1);
+}
+const liveHr = () => hrb.dev && vitals.hrAt && performance.now() - vitals.hrAt < 8000 && vitals.hr > 0 ? Math.round(vitals.hr) : 0;      // 0: none
+const liveCad = () => bike.dev && vitals.cadAt && performance.now() - vitals.cadAt < 4000 ? Math.round(vitals.cad) : -1;             // -1: none (0 is pedals stopped)
+/* end vitals parsers */
 const OP_CONTROL = 0x00, OP_SIM = 0x11, OP_REPLY = 0x80, OP_OK = 0x01;
 const bike = { dev: null, known: null, point: null, busy: false, sent: 0, at: 0, fails: 0, timer: 0, tries: 0 };
 // How much of the road's gradient the trainer is asked to feel. Half by default, like most indoor games,
@@ -3774,6 +3823,36 @@ $('gless').addEventListener('click', () => setGear(GEAR - 1));
 $('gmore').addEventListener('click', () => setGear(GEAR + 1));
 $('hless').addEventListener('click', () => setHills(HILLS * 100 - 10));
 $('hmore').addEventListener('click', () => setHills(HILLS * 100 + 10));
+
+/* ---------- auto gears: change gear from cadence ----------
+   Down a gear when cadence stays under the low mark, up one when it stays over the high mark. It waits three seconds out of range
+   before it shifts, and five between shifts, so one hard push or a short pause does not move it. Pedals stopped (under 20 rpm) never shifts down. */
+const AUTO_KEY = 'golden-hour-ride-auto';
+/* auto: start */
+const AUTO = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem(AUTO_KEY)) || {}; } catch {} return { on: !!a.on, lo: isFinite(a.lo) ? a.lo : 60, hi: isFinite(a.hi) ? a.hi : 90, dir: 0, since: 0, last: -1e9 }; })();
+const AUTO_WAIT = 3000, AUTO_GAP = 5000, AUTO_IDLE = 20;
+const autoSave = () => { try { localStorage.setItem(AUTO_KEY, JSON.stringify({ on: AUTO.on, lo: AUTO.lo, hi: AUTO.hi })); } catch {} };
+const autoLabel = () => {
+  $('alval').textContent = AUTO.lo + ' rpm'; $('ahval').textContent = AUTO.hi + ' rpm';
+  $('autosw').setAttribute('aria-checked', String(AUTO.on)); $('h-gel').textContent = AUTO.on ? 'auto gear' : 'gear';
+};
+const setAuto = on => { AUTO.on = on; AUTO.dir = 0; autoSave(); autoLabel(); return on ? 'Auto gears' : 'Manual gears'; };
+const setAutoMark = (which, v) => {                       // the two marks keep at least 10 rpm apart
+  if (which === 'lo') AUTO.lo = Math.max(30, Math.min(AUTO.hi - 10, v)); else AUTO.hi = Math.max(AUTO.lo + 10, Math.min(140, v));
+  autoSave(); autoLabel();
+};
+const autoStep = now => {                                 // called on every HUD tick
+  const c = liveCad(), dir = !AUTO.on || !bike.point || st.stopped || GAME || c < 0 ? 0 : c > AUTO.hi ? 1 : c >= AUTO_IDLE && c < AUTO.lo ? -1 : 0;
+  if (dir !== AUTO.dir) { AUTO.dir = dir; AUTO.since = now; return; }
+  if (!dir || now - AUTO.since < AUTO_WAIT || now - AUTO.last < AUTO_GAP) return;
+  if (dir > 0 ? GEAR >= GEARS : GEAR <= 1) return;       // already in the last gear that way
+  setGear(GEAR + dir); AUTO.last = AUTO.since = now; toast('Auto gear ' + GEAR + (dir > 0 ? ' ↑' : ' ↓'));
+};
+/* auto: end */
+$('autosw').addEventListener('click', () => setAuto(!AUTO.on));
+$('alless').addEventListener('click', () => setAutoMark('lo', AUTO.lo - 5)); $('almore').addEventListener('click', () => setAutoMark('lo', AUTO.lo + 5));
+$('ahless').addEventListener('click', () => setAutoMark('hi', AUTO.hi - 5)); $('ahmore').addEventListener('click', () => setAutoMark('hi', AUTO.hi + 5));
+autoLabel();
 
 // write one command to the control point and wait for the trainer's reply to it
 const ftmsAsk = (point, bytes) => new Promise((ok, no) => {
@@ -3844,11 +3923,19 @@ async function useTrainer(dev) {
     try { ch = await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_BIKE); read = bikeDataPower; }
     catch (err2) { try { dev.gatt.disconnect(); } catch {} throw new Error('no power'); }
   }
+  crankLast.revs = -1;
   await ch.startNotifications();
   ch.addEventListener('characteristicvaluechanged', e => {
+    try { const cd = (read === bikeDataPower ? bikeDataCadence : cpsCadence)(e.target.value); if (cd !== null) setCad(cd); } catch {}    // cadence never gets in the way of power
     const w = read(e.target.value); if (w === null) return;   // an Indoor Bike Data packet without power in it
     st.trainer = true; bike.heard = performance.now(); setTarget(w);
   });
+  if (read !== bikeDataPower) {                              // power came from Cycling Power: FTMS, if there, also gives cadence straight
+    try {
+      const fb = await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_BIKE); await fb.startNotifications();
+      fb.addEventListener('characteristicvaluechanged', e => { try { const cd = bikeDataCadence(e.target.value); if (cd !== null) setCad(cd); } catch {} });
+    } catch {}
+  }
   if (!watched.has(dev)) {
     watched.add(dev);
     dev.addEventListener('gattserverdisconnected', () => {
@@ -3941,6 +4028,69 @@ addEventListener('pagehide', () => { try { if (bike.dev) sessionStorage.setItem(
   if (bike.dev) btLabel(); else ask();
 })();
 st.rejoinKey = REJOIN_KEY;
+
+/* ---------- heart rate strap (Bluetooth) ----------
+   Any strap or watch that shares the standard Heart Rate service, such as a Wahoo TICKR. It only reads: nothing is sent back. */
+const HR_KEY = 'golden-hour-ride-hr';                     // the last strap used: { id, name }, kept in this browser
+const hrb = { dev: null, known: null, busyJoin: false, tries: 0 }, hrWatched = new WeakSet();
+const lastHr = () => { try { return JSON.parse(localStorage.getItem(HR_KEY)) || null; } catch { return null; } };
+const hrLabel = () => {
+  $('dd-hr') && ($('dd-hr').className = 'dd' + (hrb.dev ? ' ok' : ''));
+  $('ds-hr').textContent = hrb.dev ? (hrb.dev.name || 'Connected') : 'Not connected';
+  $('hrbt').textContent = hrb.dev ? 'Disconnect' : (hrb.known || lastHr()) ? 'Reconnect' : 'Connect';
+};
+async function useHr(dev) {
+  let server;
+  try { server = await within(dev.gatt.connect(), 8000); } catch (err) { try { dev.gatt.disconnect(); } catch {} throw err; }
+  let ch;
+  try { ch = await (await server.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement'); }
+  catch (err) { try { dev.gatt.disconnect(); } catch {} throw new Error('no heart rate'); }
+  await ch.startNotifications();
+  ch.addEventListener('characteristicvaluechanged', e => { try { vitals.hr = heartRate(e.target.value); vitals.hrAt = performance.now(); } catch {} });
+  if (!hrWatched.has(dev)) {
+    hrWatched.add(dev);
+    dev.addEventListener('gattserverdisconnected', () => { hrb.dev = null; hrLabel(); hrRejoin(dev); });
+  }
+  hrb.dev = hrb.known = dev; hrb.tries = 0; vitals.hrAt = 0;
+  try { localStorage.setItem(HR_KEY, JSON.stringify({ id: dev.id, name: dev.name || '' })); } catch {}
+  hrLabel();
+}
+async function hrRejoin(dev) {                            // out of range or a blip: try it again a few times before giving up
+  while (!hrb.dev && hrb.known === dev && hrb.tries < 6) {
+    hrb.tries++; $('ds-hr').textContent = 'Reconnecting…';
+    await new Promise(r => setTimeout(r, 2500));
+    if (hrb.dev || hrb.known !== dev) return;
+    try { await useHr(dev); return; } catch (err) { hrb.dev = null; }
+  }
+  hrLabel();
+}
+const hrWhy = err => {
+  const m = String(err && err.message || err);
+  if (err && err.name === 'NotFoundError') return 'Not connected';
+  if (m === 'no heart rate') return "That device doesn't share heart rate with the browser";
+  if (m === 'timed out') return 'No answer. Is the strap damp and on, and not in use by another app?';
+  return "Couldn't connect. Close any other app using it, then try again";
+};
+$('hrbt').addEventListener('click', async () => {
+  if (!navigator.bluetooth) { $('ds-hr').textContent = 'Needs Chrome or Edge'; return; }
+  if (hrb.busyJoin) return;
+  if (hrb.dev) { const d = hrb.dev; hrb.known = null; hrb.dev = null; try { d.gatt.disconnect(); } catch {} hrLabel(); return; }
+  hrb.busyJoin = true; hrb.tries = 99;
+  try {
+    const last = lastHr();
+    if (last && navigator.bluetooth.getDevices) {          // the strap used last, if this browser still has permission for it (never the trainer)
+      let list = []; try { list = await navigator.bluetooth.getDevices(); } catch {}
+      list = list.filter(d => d.gatt && d.id === last.id && d !== bike.dev);
+      for (const dev of list) { $('ds-hr').textContent = 'Reconnecting…'; try { await useHr(dev); return; } catch (err) { hrb.dev = null; } }
+    }
+    $('ds-hr').textContent = 'Pick your strap from the list, then press Pair';
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }], optionalServices: ['heart_rate'] });
+    $('ds-hr').textContent = 'Connecting…';
+    await useHr(dev);
+  } catch (err) { hrb.dev = null; hrLabel(); $('ds-hr').textContent = hrWhy(err); }
+  finally { hrb.busyJoin = false; }
+});
+hrLabel();
 
 /* ---------- handlebar controller (Bluetooth) ----------
    Two kinds connect here. Zwift Ride handlebars talk to the ride directly: after a "RideOn" greeting they send
@@ -4144,6 +4294,8 @@ st.rejoinKey = REJOIN_KEY;
     ...(GAME ? [[/\b(ho+[ -]?ho+|hoho\w*|hoe hoe|oh oh oh|whoa whoa|ha ha ha)\b/, 'Ho ho ho!', () => st.game && st.game.ho()],
       [/\b(throw|drop|present|presents|now)\b/, 'Present away', () => st.game && st.game.drop()]] : []),
     [GEAR_SAID, () => bike.point ? 'Gear ' + GEAR : 'Gears need a smart trainer', gearSaid],
+    [/\b(auto(?:matic)?(?: gears?)? off|manual)\b/, () => 'Manual gears', () => setAuto(false)],           // before “auto”, which would match “auto off” too
+    [/\bauto(?:matic)?\b/, () => bike.point ? 'Auto gears' : 'Auto gears: needs a smart trainer', () => setAuto(true)],
     // the second lines of each are what the browser often hears instead: "geared up", "gear app", "gears down"
     [/\b(gears? down|geared down|shift(?:ing)? down|change down|(?:lower|easier|smaller|previous) gear|down a gear|down one)\b|^\s*down[.!]?\s*$/, shifted, () => shift(-1)],
     [/\b(gears? up|geared up|gear app|shift(?:ing)? up|change up|(?:higher|harder|bigger|next) gear|up a gear|up one)\b|^\s*up[.!]?\s*$/, shifted, () => shift(1)],
@@ -5073,7 +5225,7 @@ function tick() {
   else {
     st.dist += st.v * dt; st.time += dt; st.work += st.power * dt; if (pose.t.y > 0) st.climb += pose.t.y * st.v * dt;
     if (st.time - st.sampled >= 1 && st.track.length < 43200) {          // one point a second for the ride file, up to twelve hours
-      st.sampled = st.time; st.track.push([Date.now(), pose.p.x, pose.p.y, pose.p.z, st.dist, st.v, st.power]);
+      st.sampled = st.time; st.track.push([Date.now(), pose.p.x, pose.p.y, pose.p.z, st.dist, st.v, st.power, liveHr(), liveCad()]);
     }
   }
   st.s = (st.s + st.v * dt) % LEN;
@@ -5153,7 +5305,11 @@ function tick() {
       const g = $('lg-n').textContent, tg = !$('lapgap').hidden && g !== '—' ? (g[0] === '+' ? g.slice(1) + ' ahead of ' : g[0] === '−' ? g.slice(1) + ' behind ' : 'level with ') + $('lg-l').textContent : '';
       $('sb-b').textContent = [st.power.toFixed(0) + ' W', (st.v * 3.6).toFixed(0) + ' km/h', (grade >= 0 ? '+' : '') + grade.toFixed(1) + ' %', tg].filter(Boolean).join(' · ');
     }
-    $('h-gear').hidden = $('gearrow').hidden = $('hills').hidden = !bike.point; // gears and hills only mean something while a trainer is taking the gradient
+    { const cd = $('h-cad'), hb = $('h-hb');                  // cadence once the trainer has sent any; heart rate while a strap is connected
+      cd.hidden = !(bike.dev && vitals.cadAt); if (!cd.hidden) $('h-cd').textContent = liveCad() >= 0 ? liveCad() : '–';
+      $('h-hr').hidden = !hrb.dev; if (hrb.dev) hb.textContent = liveHr() || '–'; }
+    $('h-gear').hidden = $('gearrow').hidden = $('hills').hidden = $('autorow').hidden = $('autolo').hidden = $('autohi').hidden = !bike.point; // gears and hills only mean something while a trainer is taking the gradient
+    autoStep(performance.now());
     $('h-pacer').hidden = !pacer.on; if (pacer.on) $('h-gap').textContent = gapText();
     $('h-ghost').hidden = !ghost.on; if (ghost.on) $('h-ggap').textContent = ghostGapText();
     $('pwrrow').hidden = !!bike.dev || !TOUCH;              // the power slider only with no trainer to read and no keys to press;
