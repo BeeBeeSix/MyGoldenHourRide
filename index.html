@@ -13,7 +13,7 @@
   /* once the ride has drawn its first frame it shows through behind the quote, dim and soft: a hint of where you are about to be */
   #loading.hint { background: rgba(11,10,9,.6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
   #loading q, #loading cite, #loading small { text-shadow: 0 1px 14px rgba(0,0,0,.7); }
-  body:has(#loading) :is(#hud, #ctl, #place, #newcourse, #devices, #lapbar) { visibility: hidden; }      /* just the road, until the quote has gone */
+  body:has(#loading) :is(#hud, #ctl, #place, #newcourse, #devices, #lapbar, #minimap) { visibility: hidden; }      /* just the road, until the quote has gone */
   #loading > div { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 24px; text-align: center; }
   #loading q.long { font-size: clamp(19px, 2.5vw, 30px); max-width: 26em; }
   #loading q { font: italic 400 clamp(24px, 3.6vw, 44px)/1.25 Georgia, "Times New Roman", serif; letter-spacing: 0; text-transform: none; color: #f1e6d2; max-width: 20em; quotes: "\201C" "\201D"; }
@@ -214,7 +214,12 @@
   #log td:last-child { text-align: right; }
   #log .muted { opacity: .65; }
   #log button { margin-top: 12px; font: inherit; font-size: 11px; color: #fff; background: none; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
-  body.clean #hud, body.clean #ctl, body.clean #place, body.clean #menu, body.clean #devices, body.clean #toast, body.clean #help, body.clean #log, body.clean #credit, body.clean #lapbar, body.clean #lapsay { display: none; }
+  body.clean #hud, body.clean #ctl, body.clean #place, body.clean #menu, body.clean #devices, body.clean #toast, body.clean #help, body.clean #log, body.clean #credit, body.clean #lapbar, body.clean #lapsay, body.clean #minimap { display: none; }
+  /* course map (N key, or Settings): the loop from above, north up, with this lap ridden so far */
+  #minimap { position: fixed; left: 18px; top: 58px; width: 180px; padding: 8px 8px 7px; box-sizing: border-box; border-radius: 14px; background: rgba(20,16,12,.45); border: 1px solid rgba(255,255,255,.35); pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  #minimap[hidden] { display: none; }
+  #minimap canvas { display: block; width: 162px; height: 162px; }
+  #minimap div { margin-top: 5px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .85; text-align: center; }
   body.clean { cursor: none; }
   body.nocursor, body.nocursor * { cursor: none !important; }      /* riding, and the mouse left alone for a few seconds */
   /* how the lap is going against the target, all the time: bottom right, mirroring the ride-so-far numbers on the left */
@@ -244,8 +249,9 @@
   <div id="h-pacer" hidden><b id="h-gap">0 s</b><span id="h-pw2">pacer</span></div>
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
 </div>
+<div id="minimap" hidden><canvas id="mm-c"></canvas><div id="mm-t"></div></div>
 <div id="place"><button id="course" title="Choose where to ride. Changing place reloads the ride." aria-expanded="false">Course</button>
-  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button></div>
+  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="airportloop">Airport Loop</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button></div>
 </div>
 <div id="newcourse" hidden role="status"><small>New course</small><b id="nc-name"></b><span id="nc-text"></span><div><button id="nc-go">Ride it</button><button id="nc-later">Later</button></div></div>
 <div id="ctl">
@@ -294,6 +300,7 @@
       <div class="inner">
         <button class="row" id="logbtn" title="Distance you have ridden, kept in this browser"><span class="k">Ride log</span></button>
         <button class="row" id="obc" title="Connect Zwift Ride handlebars directly, or another controller through the BikeControl app. Shift: gears on a trainer, power without. Left and right: skip. Select and back: change the weather."><span class="k" id="obck">Connect controller</span></button>
+        <div class="row" id="maprow" title="A small map of the course with how far round you are. Also the N key."><span class="k">Course map</span><button class="switch" id="mapsw" role="switch" aria-checked="false" aria-label="Course map"></button></div>
         <button class="row" id="clean" title="Hide everything on screen (or say “hide”). Press H, click, or say “show” to bring it back"><span class="k">Hide everything</span><span class="v"><kbd>H</kbd></span></button>
         <div class="row" title="For putting your ride on YouTube or Twitch with streaming software such as OBS. Gathers the numbers into one strip, leaves the bottom right clear for your camera, and hides the buttons while you ride."><span class="k">Streaming view</span><button class="switch" id="stream" role="switch" aria-checked="false" aria-label="Streaming view"></button></div>
         <div class="row" id="snrow" hidden><span class="k">Name</span><input id="sname" type="text" maxlength="24" placeholder="Shown to viewers" aria-label="Your name, shown to viewers"></div>
@@ -333,6 +340,7 @@
     <dt><kbd>.</kbd> <kbd>,</kbd></dt><dd>Gear up and down</dd>
     <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Power, with no trainer</dd>
     <dt><kbd>→</kbd> <kbd>←</kbd></dt><dd>Skip 250 m ahead or back</dd>
+    <dt><kbd>N</kbd></dt><dd>Course map on or off</dd>
     <dt><kbd>H</kbd></dt><dd>Hide everything</dd>
     <dt><kbd>M</kbd></dt><dd>Settings</dd>
   </dl>
@@ -365,7 +373,7 @@
 <div id="loading"><div><q id="quote"></q><cite id="quoteby"></cite><small id="loadmsg">Building the ride…</small><i id="loadbar"><b></b></i></div></div>
 <script>
 // Say what is being built from the first moment, before the ride's own code has loaded: each course has its own line.
-(function () { var q = new URLSearchParams(location.search), t = q.get('theme'), m = q.get('course') === 'leckhampton' ? 'Building Leckhampton Hill…' : t === 'coast' ? 'Building the headland…' : t === 'port' ? 'Opening the gate…' : t === 'christmas' ? 'Building the valley under snow…' : t === 'alpine' ? 'Building the pass…' : t === 'cotswolds' ? 'Building the lane…' : q.get('season') !== null ? 'Building the lane…' : 'Building the valley…'; document.getElementById('loadmsg').textContent = m; })();
+(function () { var q = new URLSearchParams(location.search), t = q.get('theme'), m = q.get('course') === 'leckhampton' ? 'Building Leckhampton Hill…' : q.get('course') === 'airportloop' ? 'Building the Airport Loop…' : t === 'coast' ? 'Building the headland…' : t === 'port' ? 'Opening the gate…' : t === 'christmas' ? 'Building the valley under snow…' : t === 'alpine' ? 'Building the pass…' : t === 'cotswolds' ? 'Building the lane…' : q.get('season') !== null ? 'Building the lane…' : 'Building the valley…'; document.getElementById('loadmsg').textContent = m; })();
 </script>
 <script>
 // Something to read while the valley is built: one of ten lines about riding, a different one each visit. ?quote=3 shows a chosen one.
@@ -552,7 +560,7 @@ const hemi = new THREE.HemisphereLight(XMAS ? 0xa6b4ea : ALPINE ? 0xa9b8ee : 0xa
 scene.add(hemi);
 
 /* ---------- course: the invented valley, or a real road built from survey data ---------- */
-const COURSE = new URLSearchParams(location.search).get('course') === 'leckhampton' ? 'leckhampton' : 'valley';
+const COURSE = ['leckhampton', 'airportloop'].includes(new URLSearchParams(location.search).get('course')) ? new URLSearchParams(location.search).get('course') : 'valley';
 const YEARLANE = !!SEASON && !COTS, RIDE_ID = YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : COURSE;
 if (COAST) $('loadmsg').textContent = 'Building the headland…';
 if (PORT) $('loadmsg').textContent = 'Opening the gate…';
@@ -562,7 +570,7 @@ if (YEARLANE) $('loadmsg').textContent = 'Building the lane…';      // The Fou
 const SCENERY = new URLSearchParams(location.search).get('scenery');
 let real = null;
 if (COURSE !== 'valley') {
-  $('loadmsg').textContent = 'Building Leckhampton Hill…';
+  $('loadmsg').textContent = COURSE === 'airportloop' ? 'Building the Airport Loop…' : 'Building Leckhampton Hill…';
   const addScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('missing ' + src)); document.head.append(s); });
   const DATA = 3;          // bump when the course files change, so browsers don't reuse an old copy
   await addScript(`assets/${COURSE}.js?v=${DATA}`);
@@ -582,8 +590,8 @@ if (COURSE !== 'valley') {
 // Place is where you ride, season is what the land looks like, weather is the sky on top. Place and season are built
 // when the page loads, so choosing either reloads; weather changes at once. Christmas is a course of its own: the Alps at Christmas.
 {
-  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
-  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'leckhampton' ? '?course=leckhampton' : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
+  const PLACE = real ? COURSE : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
+  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'leckhampton' || place === 'airportloop' ? '?course=' + place : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
   const YEAR = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
   if (!PORT) list.querySelector('[data-p="port"]').remove();      // Night Shift is put away for now: not offered, though ?theme=port still opens it
   for (const b of list.children) {
@@ -3393,7 +3401,7 @@ if (COAST) {
 }
 
 /* ---------- input: keys, slider, smart trainer ---------- */
-const START = real ? 850 : 0;          // Leckhampton: begin on the lane about 150 m below where the hill steepens, not out in the vale
+const START = COURSE === 'leckhampton' ? 850 : 0;          // Leckhampton: begin on the lane about 150 m below where the hill steepens, not out in the vale
 const st = { s: START, v: 6, power: 220, target: 220, dist: 0, trainer: false, stopped: false, time: 0, work: 0, climb: 0, track: [], sampled: -1 };
 window.ride = st; st.haze = hazeCol; st.built = st0;
 st.goNear = (x, z) => { let b = 0, bd = 1e12; for (let i = 0; i < N; i++) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < bd) { bd = d; b = i; } } st.s = Math.max(0, b * LEN / N - 60); return Math.round(Math.sqrt(bd)); };   // for checking: ride to the road nearest a point
@@ -3418,6 +3426,33 @@ const isClean = () => document.body.classList.contains('clean');
 $('clean').addEventListener('click', e => { e.stopPropagation(); setClean(true); });
 addEventListener('click', () => { if (isClean()) setClean(false); });
 addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey) setClean(!isClean()); });
+
+/* ---------- course map: the loop from above (north up), with how far round this lap you are. N key, or Settings ---------- */
+const MAP = { on: false, ctx: null, k: 1, ox: 0, oy: 0, dpr: 1 }, MAP_KEY = 'ghr.map', MAP_PX = 162, MAP_PAD = 12;
+const mapInit = () => {
+  const cv = $('mm-c'), dpr = MAP.dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = cv.height = Math.round(MAP_PX * dpr); MAP.ctx = cv.getContext('2d');
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const q of P) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+  const k = MAP.k = Math.min((MAP_PX - 2 * MAP_PAD) / ((x1 - x0) || 1), (MAP_PX - 2 * MAP_PAD) / ((z1 - z0) || 1));
+  MAP.ox = (MAP_PX - (x1 - x0) * k) / 2 - x0 * k; MAP.oy = (MAP_PX - (z1 - z0) * k) / 2 - z0 * k;     // z grows southwards, so +z is already down the screen
+};
+const mapDraw = () => {
+  if (!MAP.ctx) mapInit();
+  const c = MAP.ctx, X = x => x * MAP.k + MAP.ox, Z = z => z * MAP.k + MAP.oy;
+  c.setTransform(MAP.dpr, 0, 0, MAP.dpr, 0, 0); c.clearRect(0, 0, MAP_PX, MAP_PX); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 3;
+  const trace = (a, b) => { c.beginPath(); for (let i = a; i < b; i += 4) { const q = P[i % N]; i === a ? c.moveTo(X(q.x), Z(q.z)) : c.lineTo(X(q.x), Z(q.z)); } const e = P[b % N]; c.lineTo(X(e.x), Z(e.z)); c.stroke(); };
+  const p = (((st.s - START) % LEN) + LEN) % LEN, i0 = Math.round((((START % LEN) + LEN) % LEN) / LEN * N), n = Math.round(p / LEN * N);
+  c.strokeStyle = 'rgba(255,255,255,.4)'; trace(0, N);                        // the whole loop
+  c.strokeStyle = '#ffcf8f'; if (n > 0) trace(i0, i0 + n);                    // this lap so far
+  const s0 = P[i0 % N]; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(X(s0.x), Z(s0.z), 4, 0, 7); c.stroke();          // the line
+  c.fillStyle = '#fff'; c.strokeStyle = '#2a1b0a'; c.lineWidth = 2; c.beginPath(); c.arc(X(pose.p.x), Z(pose.p.z), 4.5, 0, 7); c.fill(); c.stroke();   // you
+  $('mm-t').textContent = 'Lap ' + lap.n + ' · ' + (p / 1000).toFixed(1) + ' / ' + (LEN / 1000).toFixed(1) + ' km';
+};
+const setMap = on => { MAP.on = on; $('minimap').hidden = !on; $('mapsw').setAttribute('aria-checked', String(on)); try { localStorage.setItem(MAP_KEY, on ? '1' : '0'); } catch {} };
+$('mapsw').addEventListener('click', () => { setMap(!MAP.on); if (MAP.on) mapDraw(); });
+addEventListener('keydown', e => { if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement)) { setMap(!MAP.on); if (MAP.on) mapDraw(); } });
+try { if (localStorage.getItem(MAP_KEY) === '1') setMap(true); } catch {}               // drawn on the next HUD tick
 // Stop ride: roll to a halt and show what you did. Keep riding carries on; New ride starts the numbers (and a new log entry) again.
 const clockTime = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s; };
 const stopRide = () => {
@@ -3460,11 +3495,23 @@ const bngToLatLon = (E, N) => {
   for (let i = 0; i < 10; i++) { const w = a / Math.sqrt(1 - e2 * Math.sin(phi) ** 2); phi = Math.atan2(z2 + e2 * w * Math.sin(phi), pr); }
   return [phi * 180 / Math.PI, Math.atan2(y2, x2) * 180 / Math.PI];
 };
+// NZTM2000 (EPSG:2193) easting/northing -> WGS84 latitude/longitude (Krueger series inverse; mm-level)
+const nztmToLatLon = (E, N) => {
+  const a = 6378137, f = 1 / 298.257222101, k0 = 0.9996, E0 = 1600000, N0 = 10000000, l0 = 173 * Math.PI / 180, n = f / (2 - f), n2 = n * n, n3 = n2 * n, n4 = n3 * n;
+  const A = a / (1 + n) * (1 + n2 / 4 + n4 / 64), xi = (N - N0) / (k0 * A), eta = (E - E0) / (k0 * A);
+  const b = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360, n2 / 48 + n3 / 15 - 437 * n4 / 1440, 17 * n3 / 480 - 37 * n4 / 840, 4397 * n4 / 161280];
+  const d = [2 * n - 2 * n2 / 3 - 2 * n3 + 116 * n4 / 45, 7 * n2 / 3 - 8 * n3 / 5 - 227 * n4 / 45, 56 * n3 / 15 - 136 * n4 / 35, 4279 * n4 / 630];
+  let xp = xi, ep = eta;
+  b.forEach((bj, i) => { const j = 2 * (i + 1); xp -= bj * Math.sin(j * xi) * Math.cosh(j * eta); ep -= bj * Math.cos(j * xi) * Math.sinh(j * eta); });
+  let chi = Math.asin(Math.sin(xp) / Math.cosh(ep));
+  d.forEach((dj, i) => { chi += dj * Math.sin(2 * (i + 1) * chi); });
+  return [chi * 180 / Math.PI, (l0 + Math.atan(Math.sinh(ep) / Math.cos(xp))) * 180 / Math.PI];
+};
 const rideFile = () => {
   const iso = t => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z'), pts = st.track, t0 = pts[0][0];
   const body = pts.map(([t, x, y, z, d, v, w]) => {
     let pos = '';
-    if (real && real.origin) { const [la, lo] = bngToLatLon(real.origin[0] + x, real.origin[1] - z); pos = `<Position><LatitudeDegrees>${la.toFixed(6)}</LatitudeDegrees><LongitudeDegrees>${lo.toFixed(6)}</LongitudeDegrees></Position>`; }
+    if (real && real.origin) { const [la, lo] = (real.epsg === 2193 ? nztmToLatLon : bngToLatLon)(real.origin[0] + x, real.origin[1] - z); pos = `<Position><LatitudeDegrees>${la.toFixed(6)}</LatitudeDegrees><LongitudeDegrees>${lo.toFixed(6)}</LongitudeDegrees></Position>`; }
     return `<Trackpoint><Time>${iso(t)}</Time>${pos}<AltitudeMeters>${y.toFixed(1)}</AltitudeMeters><DistanceMeters>${d.toFixed(1)}</DistanceMeters>`
       + `<Extensions><ns3:TPX><ns3:Speed>${v.toFixed(2)}</ns3:Speed><ns3:Watts>${Math.round(w)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`;
   }).join('\n');
@@ -3480,7 +3527,7 @@ ${body}
 st.rideFile = rideFile;                                    // for testing
 const rideFileName = () => { const d = new Date(st.track[0][0]), two = n => String(n).padStart(2, '0'); return `golden-hour-ride-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.tcx`; };
 st.rideFile = () => st.track.length < 2 ? null : { name: rideFileName(), text: rideFile() };   // for the phone remote, which can fetch the file
-st.place = real ? 'Leckhampton Hill' : YEARLANE ? 'The Four Seasons' : COAST ? 'Atlantic Coast' : PORT ? 'Night Shift' : XMAS ? 'Alps at Christmas' : 'Alps';
+st.place = real ? (COURSE === 'airportloop' ? 'Airport Loop' : 'Leckhampton Hill') : YEARLANE ? 'The Four Seasons' : COAST ? 'Atlantic Coast' : PORT ? 'Night Shift' : XMAS ? 'Alps at Christmas' : 'Alps';
 $('tcx').addEventListener('click', () => {
   if (st.track.length < 2) return;
   const a = document.createElement('a');
@@ -4009,7 +4056,7 @@ st.rejoinKey = REJOIN_KEY;
   const draw = () => {
     const all = load().filter(r => r.t !== ride.t); if (st.dist >= MIN) all.push({ ...ride, m: Math.round(st.dist) });
     const today = new Date().toDateString(), sum = f => all.filter(f).reduce((a, r) => a + r.m, 0);
-    const rows = all.slice(-10).reverse().map(r => `<tr><td>${day(r.t)}</td><td class="muted">${r.c === 'leckhampton' ? 'Leckhampton' : 'Alps'}</td><td class="muted">${mins(r.s)}</td><td>${km(r.m)} km</td></tr>`).join('');
+    const rows = all.slice(-10).reverse().map(r => `<tr><td>${day(r.t)}</td><td class="muted">${r.c === 'leckhampton' ? 'Leckhampton' : r.c === 'airportloop' ? 'Airport Loop' : 'Alps'}</td><td class="muted">${mins(r.s)}</td><td>${km(r.m)} km</td></tr>`).join('');
     box.innerHTML = `<h3>Ride log</h3><div class="tot"><div><b>${km(sum(r => new Date(r.t).toDateString() === today))}</b><span>km today</span></div>` +
       `<div><b>${km(sum(() => true))}</b><span>km in total</span></div><div><b>${all.length}</b><span>rides</span></div></div>` +
       (rows ? `<table>${rows}</table>` : `<div class="muted">Rides appear here after the first 100 m.</div>`) +
@@ -5046,6 +5093,7 @@ function tick() {
     $('h-sp').textContent = clockTime(st.time);
     $('h-gr').textContent = (grade >= 0 ? '+' : '') + grade.toFixed(1);
     $('h-di').textContent = (st.dist / 1000).toFixed(2);
+    if (MAP.on) mapDraw();
     if (st.stream && st.stream.on) {                         // the strip for viewers: who and where, then how it is going
       $('sb-a').textContent = [st.stream.name, st.place, 'Lap ' + lap.n].filter(Boolean).join(' · ');
       const g = $('lg-n').textContent, tg = !$('lapgap').hidden && g !== '—' ? (g[0] === '+' ? g.slice(1) + ' ahead of ' : g[0] === '−' ? g.slice(1) + ' behind ' : 'level with ') + $('lg-l').textContent : '';
