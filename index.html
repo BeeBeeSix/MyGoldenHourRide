@@ -13,7 +13,7 @@
   /* once the ride has drawn its first frame it shows through behind the quote, dim and soft: a hint of where you are about to be */
   #loading.hint { background: rgba(11,10,9,.6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
   #loading q, #loading cite, #loading small { text-shadow: 0 1px 14px rgba(0,0,0,.7); }
-  body:has(#loading) :is(#hud, #ctl, #place, #newcourse, #devices, #lapbar, #minimap) { visibility: hidden; }      /* just the road, until the quote has gone */
+  body:has(#loading) :is(#hud, #ctl, #place, #newcourse, #devices, #lapbar, #minimap, #profile) { visibility: hidden; }      /* just the road, until the quote has gone */
   #loading > div { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 24px; text-align: center; }
   #loading q.long { font-size: clamp(19px, 2.5vw, 30px); max-width: 26em; }
   #loading q { font: italic 400 clamp(24px, 3.6vw, 44px)/1.25 Georgia, "Times New Roman", serif; letter-spacing: 0; text-transform: none; color: #f1e6d2; max-width: 20em; quotes: "\201C" "\201D"; }
@@ -214,10 +214,15 @@
   #log td:last-child { text-align: right; }
   #log .muted { opacity: .65; }
   #log button { margin-top: 12px; font: inherit; font-size: 11px; color: #fff; background: none; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
-  body.clean #hud, body.clean #ctl, body.clean #place, body.clean #menu, body.clean #devices, body.clean #toast, body.clean #help, body.clean #log, body.clean #credit, body.clean #lapbar, body.clean #lapsay, body.clean #minimap { display: none; }
+  body.clean #hud, body.clean #ctl, body.clean #place, body.clean #menu, body.clean #devices, body.clean #toast, body.clean #help, body.clean #log, body.clean #credit, body.clean #lapbar, body.clean #lapsay, body.clean #minimap, body.clean #profile { display: none; }
   /* course map (N key, or Settings): the loop from above, north up, with this lap ridden so far */
   #minimap { position: fixed; left: 18px; top: 58px; width: 180px; padding: 8px 8px 7px; box-sizing: border-box; border-radius: 14px; background: rgba(20,16,12,.45); border: 1px solid rgba(255,255,255,.35); pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
   #minimap[hidden] { display: none; }
+  /* elevation profile (E key, or Settings): the lap as a strip, shaded by how steep the climbing is; downhill left empty */
+  #profile { position: fixed; top: 58px; left: 300px; right: 300px; height: 92px; padding: 6px 8px; box-sizing: border-box; border-radius: 14px; background: rgba(20,16,12,.45); border: 1px solid rgba(255,255,255,.35); pointer-events: none; }
+  #profile[hidden] { display: none; }
+  #profile canvas { display: block; width: 100%; height: 100%; }
+  @media (max-width: 900px) { #profile { left: 18px; right: 18px; top: auto; bottom: 112px; } }
   body.stream #minimap { top: 140px; }      /* the stream strip (name, watts, speed) takes the top-left, so the map sits under it */
   #minimap canvas { display: block; width: 162px; height: 162px; }
   #minimap div { margin-top: 5px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .85; text-align: center; }
@@ -250,6 +255,7 @@
   <div id="h-pacer" hidden><b id="h-gap">0 s</b><span id="h-pw2">pacer</span></div>
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
 </div>
+<div id="profile" hidden><canvas id="pf-c"></canvas></div>
 <div id="minimap" hidden><canvas id="mm-c"></canvas><div id="mm-t"></div></div>
 <div id="place"><button id="course" title="Choose where to ride. Changing place reloads the ride." aria-expanded="false">Course</button>
   <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="airportloop">Airport Loop</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button></div>
@@ -302,6 +308,7 @@
         <button class="row" id="logbtn" title="Distance you have ridden, kept in this browser"><span class="k">Ride log</span></button>
         <button class="row" id="obc" title="Connect Zwift Ride handlebars directly, or another controller through the BikeControl app. Shift: gears on a trainer, power without. Left and right: skip. Select and back: change the weather."><span class="k" id="obck">Connect controller</span></button>
         <div class="row" id="maprow" title="A small map of the course with how far round you are. Also the N key."><span class="k">Course map</span><button class="switch" id="mapsw" role="switch" aria-checked="false" aria-label="Course map"></button></div>
+        <div class="row" id="profrow" title="The lap as an elevation strip, shaded by gradient: green 0–4 %, yellow 4–8, orange 8–12, red 12–15, grey over 15. Downhill is left empty. Also the E key."><span class="k">Elevation profile</span><button class="switch" id="profsw" role="switch" aria-checked="false" aria-label="Elevation profile"></button></div>
         <button class="row" id="clean" title="Hide everything on screen (or say “hide”). Press H, click, or say “show” to bring it back"><span class="k">Hide everything</span><span class="v"><kbd>H</kbd></span></button>
         <div class="row" title="For putting your ride on YouTube or Twitch with streaming software such as OBS. Gathers the numbers into one strip, leaves the bottom right clear for your camera, and hides the buttons while you ride."><span class="k">Streaming view</span><button class="switch" id="stream" role="switch" aria-checked="false" aria-label="Streaming view"></button></div>
         <div class="row" id="snrow" hidden><span class="k">Name</span><input id="sname" type="text" maxlength="24" placeholder="Shown to viewers" aria-label="Your name, shown to viewers"></div>
@@ -342,6 +349,7 @@
     <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Power, with no trainer</dd>
     <dt><kbd>→</kbd> <kbd>←</kbd></dt><dd>Skip 250 m ahead or back</dd>
     <dt><kbd>N</kbd></dt><dd>Course map on or off</dd>
+    <dt><kbd>E</kbd></dt><dd>Elevation profile on or off</dd>
     <dt><kbd>H</kbd></dt><dd>Hide everything</dd>
     <dt><kbd>M</kbd></dt><dd>Settings</dd>
   </dl>
@@ -3454,6 +3462,50 @@ const setMap = on => { MAP.on = on; $('minimap').hidden = !on; $('mapsw').setAtt
 $('mapsw').addEventListener('click', () => { setMap(!MAP.on); if (MAP.on) mapDraw(); });
 addEventListener('keydown', e => { if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement)) { setMap(!MAP.on); if (MAP.on) mapDraw(); } });
 try { if (localStorage.getItem(MAP_KEY) === '1') setMap(true); } catch {}               // drawn on the next HUD tick
+
+/* ---------- elevation profile: this lap as a strip, from the start line, shaded by gradient. E key, or Settings ---------- */
+const PROF = { on: false, bg: null, G: null, lo: 0, hi: 0, w: 0, h: 0, dpr: 1 }, PROF_KEY = 'ghr.prof', PF = { l: 34, r: 6, t: 6, b: 15 };
+const gradeCol = g => g < -0.5 ? null : g < 4 ? '#5cb85c' : g < 8 ? '#f0d33c' : g < 12 ? '#f39a2c' : g < 15 ? '#e0392f' : '#5a5a5a';      // downhill: no colour
+const profLap = () => Math.round((((START % LEN) + LEN) % LEN) / LEN * N);        // where the lap starts, as a road index
+const profBuild = () => {
+  const cv = $('pf-c'), r = cv.getBoundingClientRect(), dpr = PROF.dpr = Math.min(2, devicePixelRatio || 1), w = PROF.w = Math.max(40, Math.round(r.width)), h = PROF.h = Math.max(30, Math.round(r.height));
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  if (!PROF.G) {                                                                  // the gradient every 1.5 m, over 40 m of road centred on each point
+    const G = PROF.G = new Float32Array(N); let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < N; i++) { const a = P[(i - 13 + N) % N], b = P[(i + 13) % N], run = Math.hypot(b.x - a.x, b.z - a.z); G[i] = run > 1 ? (b.y - a.y) / run * 100 : 0; lo = Math.min(lo, P[i].y); hi = Math.max(hi, P[i].y); }
+    PROF.lo = lo; PROF.hi = Math.max(hi, lo + 20);
+  }
+  const bg = PROF.bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
+  const c = bg.getContext('2d'), i0 = profLap(), pw = w - PF.l - PF.r, ph = h - PF.t - PF.b, Y = i => PF.t + (PROF.hi - P[i % N].y) / (PROF.hi - PROF.lo) * ph;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let x = 0; x < pw; x++) {                                                  // one column a pixel: coloured under the road where it climbs
+    const i = (i0 + Math.floor((x + 0.5) / pw * N)) % N, col = gradeCol(PROF.G[i]);
+    if (col) { c.fillStyle = col; c.fillRect(PF.l + x, Y(i), 1.2, PF.t + ph - Y(i)); }
+  }
+  c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.lineJoin = 'round'; c.beginPath();
+  for (let x = 0; x < pw; x += 2) { const i = (i0 + Math.floor((x + 0.5) / pw * N)) % N; x ? c.lineTo(PF.l + x, Y(i)) : c.moveTo(PF.l + x, Y(i)); }
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(PF.l, PF.t + ph + .5); c.lineTo(PF.l + pw, PF.t + ph + .5); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '10px system-ui, sans-serif'; c.textBaseline = 'alphabetic'; c.textAlign = 'right';
+  c.fillText(Math.round(PROF.hi) + ' m', PF.l - 4, PF.t + 8); c.fillText(Math.round(PROF.lo) + ' m', PF.l - 4, PF.t + ph);
+  const km = LEN / 1000, step = [1, 2, 5, 10, 20].find(v => km / v <= 10) || 50; c.textAlign = 'center';
+  for (let d = 0; d <= km; d += step) c.fillText(String(d), Math.min(PF.l + d / km * pw, w - 8), h - 3);
+};
+const profDraw = () => {
+  const cv = $('pf-c'); if (!PROF.bg) profBuild();
+  const c = cv.getContext('2d'), pw = PROF.w - PF.l - PF.r, ph = PROF.h - PF.t - PF.b, f = ((((st.s - START) % LEN) + LEN) % LEN) / LEN, x = PF.l + f * pw;
+  const y = PF.t + (PROF.hi - P[(profLap() + Math.round(f * N)) % N].y) / (PROF.hi - PROF.lo) * ph;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(PROF.bg, 0, 0);
+  c.setTransform(PROF.dpr, 0, 0, PROF.dpr, 0, 0);
+  c.fillStyle = 'rgba(20,16,12,.45)'; c.fillRect(PF.l, PF.t, x - PF.l, ph);       // the part already ridden, dimmed
+  c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, PF.t); c.lineTo(x, PF.t + ph); c.stroke();
+  c.fillStyle = '#fff'; c.strokeStyle = '#2a1b0a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.stroke();
+};
+const setProf = on => { PROF.on = on; $('profile').hidden = !on; $('profsw').setAttribute('aria-checked', String(on)); try { localStorage.setItem(PROF_KEY, on ? '1' : '0'); } catch {} };
+$('profsw').addEventListener('click', () => { setProf(!PROF.on); if (PROF.on) profDraw(); });
+addEventListener('keydown', e => { if ((e.key === 'e' || e.key === 'E') && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement)) { setProf(!PROF.on); if (PROF.on) profDraw(); } });
+addEventListener('resize', () => { PROF.bg = null; });
+try { if (localStorage.getItem(PROF_KEY) === '1') setProf(true); } catch {}            // drawn on the next HUD tick
 // Stop ride: roll to a halt and show what you did. Keep riding carries on; New ride starts the numbers (and a new log entry) again.
 const clockTime = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s; };
 const stopRide = () => {
@@ -5095,6 +5147,7 @@ function tick() {
     $('h-gr').textContent = (grade >= 0 ? '+' : '') + grade.toFixed(1);
     $('h-di').textContent = (st.dist / 1000).toFixed(2);
     if (MAP.on) mapDraw();
+    if (PROF.on) profDraw();
     if (st.stream && st.stream.on) {                         // the strip for viewers: who and where, then how it is going
       $('sb-a').textContent = [st.stream.name, st.place, 'Lap ' + lap.n].filter(Boolean).join(' · ');
       const g = $('lg-n').textContent, tg = !$('lapgap').hidden && g !== '—' ? (g[0] === '+' ? g.slice(1) + ' ahead of ' : g[0] === '−' ? g.slice(1) + ' behind ' : 'level with ') + $('lg-l').textContent : '';
