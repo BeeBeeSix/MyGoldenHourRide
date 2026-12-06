@@ -35,9 +35,16 @@ python3 -m http.server 8791
 
 Then open http://localhost:8791/.
 
+## Settings file
+
+`settings.json`, next to `index.html`, holds the defaults for everything the ride reads: which course opens first, rider mass and drag, trainer hills and gears, auto gears (the cadence marks and timings), whether the course map and elevation profile start on, sound, lap target, and every option that otherwise goes on the end of the address. Each entry is explained in the file. Change a value and reload.
+
+The address bar beats what you change in the ride's own Settings, which beats `settings.json`, which beats the built-in value. A value you change in the file replaces the one the ride remembered for it, the next time the page loads; values you leave alone leave your in-app choices alone. As shipped, every value is the built-in one, so nothing changes until you edit it. It needs the page served over http or https, as with `python3 -m http.server` above; opened straight from disk the browser blocks it and the built-in values are used.
+
 ## Layout
 
 - `index.html` – the whole ride.
+- `settings.json` – the defaults for everything the ride reads, including the course that opens first.
 - `assets/` – textures, course data, and the sounds in `assets/sound/`. `textures.js` is an embedded copy of the textures, used only when the page is opened straight from disk.
 - `tools/` – scripts that build the Leckhampton course data.
 - `remote/` – the phone gear shifter: the phone page, the laptop script and a small relay on Spacefast's Zero runtime. See `remote/README.md`.

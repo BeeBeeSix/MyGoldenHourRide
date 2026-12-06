@@ -1,0 +1,75 @@
+{
+  "_readme": [
+    "Defaults for Golden Hour Ride. Keep this file next to index.html. Change a value and reload the page.",
+    "Order of say: 1) the address bar (?name=value), 2) what you change in the ride's own Settings, 3) this file, 4) the built-in value.",
+    "A value you change here replaces what the ride remembered for it, the next time the page loads. Values you leave alone leave your in-app choices alone.",
+    "Remove a line, or set it to null, to use the built-in value. A value of the wrong kind or out of range is ignored. Needs the page served over http or https (not opened straight from disk).",
+    "Every value below is the built-in one, so with this file as shipped nothing changes."
+  ],
+
+  "course": "airportloop",
+  "_course": "Which course opens when the address names none. alps, christmas, presents, coast, leckhampton, airportloop, seasons (or port). The Course button in the ride still chooses any of them.",
+  "seasonsStart": "autumn",
+  "_seasonsStart": "Where in the year The Four Seasons begins when it is the default course: spring, summer, autumn or winter.",
+
+  "ride": {
+    "riderMassKg": 80,
+    "rollingResistance": 0.004,
+    "dragAreaCdA": 0.32,
+    "airDensity": 1.2,
+    "laneOffsetM": -2.25,
+    "startOffsetM": { "leckhampton": 850, "airportloop": 10 },
+    "_ride": "How the ride works out your speed from your power, and where it starts. laneOffsetM is how far from the middle of the road you ride (negative is left). startOffsetM is how far along the road each real course begins. dragAreaCdA is in square metres; rollingResistance is the tyre's coefficient."
+  },
+  "profile": {
+	  "heightPx": 184,
+	  "cadence":   { "show": true, "color": "#4aa3ff", "min": 0,  "max": 120 },
+	  "power":     { "show": true, "color": "#ffd23f", "min": 0,  "max": 400 },
+	  "heartRate": { "show": true, "color": "#ff4d4d", "min": 50, "max": 190 }
+  }
+
+  "trainer": {
+    "hillsPercent": 50,
+    "gears": { "count": 12, "middle": 6, "stepPercent": 0.7 },
+    "autoGears": { "on": false, "downBelowRpm": 60, "upAboveRpm": 90, "waitSeconds": 3, "gapSeconds": 5, "idleRpm": 20 },
+    "_trainer": "hillsPercent: how much of each hill the trainer makes you feel, 0 to 100. gears: how many virtual gears, which one you start in, and how many percent of slope each gear above or below the middle one adds or takes away. autoGears: change gear from cadence. Down when it stays under downBelowRpm, up when it stays over upAboveRpm, after waitSeconds out of range and at least gapSeconds between shifts. Under idleRpm (pedals stopped) it never shifts down."
+  },
+
+  "screen": {
+    "courseMap": true,
+    "elevationProfile": true,
+    "_screen": "Whether the course map (N key) and the gradient-shaded elevation profile (E key) are showing when the ride opens."
+  },
+
+  "sound": {
+    "worldSounds": false,
+    "music": false,
+    "worldVolume": 0.6,
+    "musicVolume": 0.5,
+    "_sound": "Birds, streams and bells; the slow music; and the volume of each, 0 to 1."
+  },
+
+  "lapTarget": "off",
+  "_lapTarget": "A lap time to ride against: off, easy, steady, strong, or best (your best lap, once you have one).",
+
+  "url": {
+    "daylen": 3600,
+    "blossom": 0.28,
+    "calm": false,
+    "stream": null,
+    "controller": false,
+    "scenery": false,
+    "day": null,
+    "tree": null,
+    "quote": null,
+    "lap": 0,
+    "round": 180,
+    "still": false,
+    "at": null,
+    "fov": 0,
+    "camh": 1.52,
+    "looky": 0.3,
+    "today": null,
+    "_url": "These are the options that otherwise go on the end of the address, by their names there. true switches a yes/no one on. stream: true, or a name to show (up to 24 letters), for the streaming strip. daylen: seconds a whole day takes when scenery is on. blossom: share of trees in blossom (0 to 1). calm: no lightning flashes or thunder in storms. controller: show the handlebar-controller button. scenery: let the time of day move on by itself. day: how far through the day to start, 0 to 1. tree: scan, to use scanned trees. quote: which loading quote to show (a number). lap: the lap to start the Alps themes on. round: how long a Present Run lasts, in seconds. still, at, fov, camh and looky are for photographs: stand still at a place on the lap (at, 0 to 1), the field of view, the camera height in metres and where it looks. today: pretend it is this date (for example 2026-12-25)."
+  }
+}

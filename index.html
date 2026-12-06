@@ -219,7 +219,7 @@
   #minimap { position: fixed; left: 18px; top: 58px; width: 180px; padding: 8px 8px 7px; box-sizing: border-box; border-radius: 14px; background: rgba(20,16,12,.45); border: 1px solid rgba(255,255,255,.35); pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
   #minimap[hidden] { display: none; }
   /* elevation profile (E key, or Settings): the lap as a strip, shaded by how steep the climbing is; downhill left empty */
-  #profile { position: fixed; top: 58px; left: 300px; right: 300px; height: 92px; padding: 6px 8px; box-sizing: border-box; border-radius: 14px; background: rgba(20,16,12,.45); border: 1px solid rgba(255,255,255,.35); pointer-events: none; }
+  #profile { position: fixed; top: 58px; left: 300px; right: 300px; height: 184px; padding: 6px 8px; box-sizing: border-box; border-radius: 14px; background: rgba(20,16,12,.45); border: 1px solid rgba(255,255,255,.35); pointer-events: none; }
   #profile[hidden] { display: none; }
   #profile canvas { display: block; width: 100%; height: 100%; }
   @media (max-width: 900px) { #profile { left: 18px; right: 18px; top: auto; bottom: 112px; } }
@@ -237,6 +237,70 @@
   #lapgap.credit { bottom: 46px; } #lapgap.high { bottom: 132px; }
   #credit { position: fixed; right: 14px; bottom: 10px; font-size: 10px; letter-spacing: .04em; opacity: .7; text-shadow: 0 1px 6px rgba(0,0,0,.7); max-width: 46vw; text-align: right; }
 </style>
+<script id="settings-loader">
+/* Settings file: settings.json, beside this page, holds the defaults for everything the ride reads (see "Settings file" in the README).
+   Order of say: the address bar, then what was changed in the ride's own Settings, then settings.json, then the built-in values.
+   It is read here, first, before anything looks at the address, so the course and the sky are right from the first frame. */
+(function () {
+  try {
+    var cfg = {};
+    try {
+      var x = new XMLHttpRequest(); x.open('GET', 'settings.json?_=' + Date.now(), false); x.send();     // synchronous on purpose: nothing else may run before it
+      if (x.status === 200) cfg = JSON.parse(x.responseText) || {};
+    } catch (e) { console.warn('settings.json was not used:', e && e.message ? e.message : e); }
+    var get = function (path) { var v = cfg; path.split('.').forEach(function (k) { v = v == null ? v : v[k]; }); return v; };
+    window.RIDE_CFG = cfg;
+    window.rideCfg = function (path, d) { var v = get(path); return v == null || typeof v !== typeof d || (typeof v === 'number' && !isFinite(v)) ? d : v; };   // the value, or the built-in one
+
+    // 1. the default course and the address-bar options, unless the address already says
+    var q = new URLSearchParams(location.search), changed = false, u = cfg.url || {};
+    var DEF = { daylen: 3600, blossom: 0.28, fov: 0, camh: 1.52, looky: 0.3, lap: 0, round: 180 };       // built-in values: not worth putting in the address
+    var YEAR = ['spring', 'summer', 'autumn', 'winter'];
+    var PLACE = { leckhampton: 'course=leckhampton', airportloop: 'course=airportloop', christmas: 'theme=christmas', xmas: 'theme=christmas', presents: 'theme=christmas&game=presents',
+      coast: 'theme=coast', port: 'theme=port', seasons: 'season=' + (YEAR.indexOf(cfg.seasonsStart) >= 0 ? cfg.seasonsStart : 'autumn') };
+    var named = ['course', 'theme', 'season', 'game'].some(function (k) { return q.has(k); });
+    if (!named && typeof cfg.course === 'string' && cfg.course) {
+      var place = cfg.course.toLowerCase();
+      if (PLACE[place]) { new URLSearchParams(PLACE[place]).forEach(function (v, k) { q.set(k, v); }); changed = true; }
+      else if (place !== 'alps' && place !== 'valley') console.warn('settings.json: no course called "' + cfg.course + '"');
+    }
+    Object.keys(u).forEach(function (k) {
+      var v = u[k];
+      if (k[0] === '_' || v === null || v === false || v === '' || q.has(k) || String(v) === String(DEF[k])) return;
+      q.set(k, v === true ? '' : String(v)); changed = true;
+    });
+    if (changed) history.replaceState(null, '', location.pathname + '?' + q.toString() + location.hash);
+
+    // 2. what the ride remembers in this browser. A value is written when this file first gives it (only if the rider has not chosen one) and again
+    //    whenever the file's value changes; in between, the rider's own choices stand.
+    var S = window.localStorage, seen = {}, dirty = false, SND = 'golden-hour-ride-sound', AUTO = 'golden-hour-ride-auto';
+    try { seen = JSON.parse(S.getItem('ghr.settings.seen')) || {}; } catch (e) {}
+    var num = function (lo, hi) { return function (v) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }; };
+    var bool = function (v) { return typeof v === 'boolean'; }, onoff = function (v) { return v ? '1' : '0'; };
+    var PREFS = [      // [path in settings.json, storage key, field inside a JSON value ('' for the whole value), how to write it, what a sensible value is]
+      ['trainer.hillsPercent', 'golden-hour-ride-hills', '', String, num(0, 100)],
+      ['trainer.autoGears.on', AUTO, 'on', null, bool], ['trainer.autoGears.downBelowRpm', AUTO, 'lo', null, num(30, 130)], ['trainer.autoGears.upAboveRpm', AUTO, 'hi', null, num(40, 140)],
+      ['screen.courseMap', 'ghr.map', '', onoff, bool], ['screen.elevationProfile', 'ghr.prof', '', onoff, bool],
+      ['sound.worldSounds', SND, 'world', null, bool], ['sound.music', SND, 'music', null, bool], ['sound.worldVolume', SND, 'wv', null, num(0, 1)], ['sound.musicVolume', SND, 'mv', null, num(0, 1)],
+      ['lapTarget', 'golden-hour-ride-laptarget', '', String, function (v) { return ['off', 'easy', 'steady', 'strong', 'best'].indexOf(v) >= 0; }]
+    ];
+    PREFS.forEach(function (p) {
+      var id = p[0], v = get(id);
+      if (v == null || !p[4](v)) { if (id in seen) { delete seen[id]; dirty = true; } return; }
+      if (id in seen && JSON.stringify(seen[id]) === JSON.stringify(v)) return;           // this value is already in place
+      var first = !(id in seen);
+      try {
+        var cur = S.getItem(p[1]), obj = null;
+        if (p[2]) { try { obj = JSON.parse(cur) || {}; } catch (e) { obj = {}; } }
+        var has = p[2] ? obj[p[2]] !== undefined : cur !== null;
+        if (!(first && has)) { if (p[2]) { obj[p[2]] = v; S.setItem(p[1], JSON.stringify(obj)); } else S.setItem(p[1], p[3](v)); }
+      } catch (e) {}
+      seen[id] = v; dirty = true;
+    });
+    if (dirty) { try { S.setItem('ghr.settings.seen', JSON.stringify(seen)); } catch (e) {} }
+  } catch (e) { console.warn('settings.json was not used:', e && e.message ? e.message : e); }
+})();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -427,6 +491,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+const CRR = rideCfg('ride.rollingResistance', 0.004), CDA = rideCfg('ride.dragAreaCdA', 0.32), RHO = rideCfg('ride.airDensity', 1.2);   // settings.json, else the built-in values
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -607,7 +672,7 @@ if (COURSE !== 'valley') {
 // when the page loads, so choosing either reloads; weather changes at once. Christmas is a course of its own: the Alps at Christmas.
 {
   const PLACE = real ? COURSE : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
-  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'leckhampton' || place === 'airportloop' ? '?course=' + place : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
+  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'leckhampton' || place === 'airportloop' ? '?course=' + place : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : '?course=alps'; };
   const YEAR = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
   if (!PORT) list.querySelector('[data-p="port"]').remove();      // Night Shift is put away for now: not offered, though ?theme=port still opens it
   for (const b of list.children) {
@@ -3417,7 +3482,7 @@ if (COAST) {
 }
 
 /* ---------- input: keys, slider, smart trainer ---------- */
-const START = COURSE === 'leckhampton' ? 850 : 0;          // Leckhampton: begin on the lane about 150 m below where the hill steepens, not out in the vale
+const START = rideCfg('ride.startOffsetM.' + COURSE, COURSE === 'leckhampton' ? 850 : 0);          // Leckhampton: begin on the lane about 150 m below where the hill steepens, not out in the vale
 const st = { s: START, v: 6, power: 220, target: 220, dist: 0, trainer: false, stopped: false, time: 0, work: 0, climb: 0, track: [], sampled: -1 };
 window.ride = st; st.haze = hazeCol; st.built = st0;
 st.goNear = (x, z) => { let b = 0, bd = 1e12; for (let i = 0; i < N; i++) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < bd) { bd = d; b = i; } } st.s = Math.max(0, b * LEN / N - 60); return Math.round(Math.sqrt(bd)); };   // for checking: ride to the road nearest a point
@@ -3473,6 +3538,45 @@ try { if (localStorage.getItem(MAP_KEY) === '1') setMap(true); } catch {}       
 /* ---------- elevation profile: this lap as a strip, from the start line, shaded by gradient. E key, or Settings ---------- */
 const PROF = { on: false, bg: null, G: null, lo: 0, hi: 0, w: 0, h: 0, dpr: 1 }, PROF_KEY = 'ghr.prof', PF = { l: 34, r: 6, t: 6, b: 15 };
 const gradeCol = g => g < -0.5 ? null : g < 4 ? '#5cb85c' : g < 8 ? '#f0d33c' : g < 12 ? '#f39a2c' : g < 15 ? '#e0392f' : '#5a5a5a';      // downhill: no colour
+/* what you are doing as you ride the lap: cadence, power and heart rate as lines over the profile, each on its own scale (set in settings.json) */
+{ const h = rideCfg('profile.heightPx', 184); $('profile').style.height = Math.max(60, Math.min(600, h)) + 'px'; }
+const PROF_STEP = 10;                                                             // metres of road per sample
+const profRange = (k, lo, hi) => { const a = rideCfg('profile.' + k + '.min', lo), b = rideCfg('profile.' + k + '.max', hi); return b > a ? [a, b] : [lo, hi]; };
+const TRACES = [      // [key, label, colour, shown, lowest, highest]
+  ['cad', 'rpm', rideCfg('profile.cadence.color', '#4aa3ff'), rideCfg('profile.cadence.show', true), ...profRange('cadence', 0, 120)],
+  ['pwr', 'W', rideCfg('profile.power.color', '#ffd23f'), rideCfg('profile.power.show', true), ...profRange('power', 0, 400)],
+  ['hr', 'bpm', rideCfg('profile.heartRate.color', '#ff4d4d'), rideCfg('profile.heartRate.show', true), ...profRange('heartRate', 50, 190)]
+].map((t, i) => ({ i, k: t[0], unit: t[1], col: t[2], on: t[3], lo: t[4], hi: t[5] }));
+const TR = { bins: Math.ceil(LEN / PROF_STEP), sum: TRACES.map(() => null), cnt: TRACES.map(() => null), t: 0, p: 0 };
+const trClear = () => { TRACES.forEach(t => { TR.sum[t.i] = new Float32Array(TR.bins); TR.cnt[t.i] = new Uint16Array(TR.bins); }); };
+trClear();
+const trNow = () => [liveCad(), st.power, liveHr()].map((v, i) => i === 0 ? (v >= 0 ? v : null) : i === 2 ? (v > 0 ? v : null) : (v >= 0 ? v : null));   // null: no reading
+const profSample = () => {                                                        // every HUD tick, whether or not the profile is showing
+  const p = (((st.s - START) % LEN) + LEN) % LEN;
+  if (st.time < TR.t || (TR.p > LEN * 0.9 && p < LEN * 0.1)) trClear();           // a new ride, or over the line: a fresh lap
+  TR.t = st.time; TR.p = p;
+  if (st.stopped) return;
+  const b = Math.min(TR.bins - 1, Math.floor(p / PROF_STEP)), now = trNow();
+  TRACES.forEach(t => { if (now[t.i] !== null) { TR.sum[t.i][b] += now[t.i]; TR.cnt[t.i][b]++; } });
+};
+const profTraces = (c, pw, ph) => {                                               // the average in each stretch of road, joined up; a gap in the data breaks the line
+  c.lineWidth = 1.7; c.lineJoin = c.lineCap = 'round';
+  for (const t of TRACES) {
+    if (!t.on) continue;
+    c.strokeStyle = t.col; c.beginPath(); let pen = false, miss = 0;
+    for (let b = 0; b < TR.bins; b++) {
+      if (!TR.cnt[t.i][b]) { if (++miss > 2) pen = false; continue; }
+      const v = TR.sum[t.i][b] / TR.cnt[t.i][b], x = PF.l + (b + 0.5) / TR.bins * pw, y = PF.t + ph - (Math.max(t.lo, Math.min(t.hi, v)) - t.lo) / (t.hi - t.lo) * ph;
+      pen ? c.lineTo(x, y) : c.moveTo(x, y); pen = true; miss = 0;
+    }
+    c.stroke();
+  }
+  c.font = '600 11px system-ui, sans-serif'; c.textBaseline = 'alphabetic'; c.textAlign = 'right';        // the readings right now, top right
+  const now = trNow(), shown = TRACES.filter(t => t.on), say = shown.map(t => (now[t.i] === null ? '–' : Math.round(now[t.i])) + ' ' + t.unit);
+  let x = PROF.w - PF.r - 6; const w = say.reduce((a, s) => a + c.measureText(s).width + 12, 0);
+  c.fillStyle = 'rgba(20,16,12,.55)'; c.fillRect(x - w + 4, PF.t, w + 2, 17);
+  for (let i = shown.length - 1; i >= 0; i--) { c.fillStyle = shown[i].col; c.fillText(say[i], x, PF.t + 12); x -= c.measureText(say[i]).width + 12; }
+};
 const profLap = () => Math.round((((START % LEN) + LEN) % LEN) / LEN * N);        // where the lap starts, as a road index
 const profBuild = () => {
   const cv = $('pf-c'), r = cv.getBoundingClientRect(), dpr = PROF.dpr = Math.min(2, devicePixelRatio || 1), w = PROF.w = Math.max(40, Math.round(r.width)), h = PROF.h = Math.max(30, Math.round(r.height));
@@ -3505,6 +3609,7 @@ const profDraw = () => {
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(PROF.bg, 0, 0);
   c.setTransform(PROF.dpr, 0, 0, PROF.dpr, 0, 0);
   c.fillStyle = 'rgba(20,16,12,.45)'; c.fillRect(PF.l, PF.t, x - PF.l, ph);       // the part already ridden, dimmed
+  profTraces(c, pw, ph);
   c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, PF.t); c.lineTo(x, PF.t + ph); c.stroke();
   c.fillStyle = '#fff'; c.strokeStyle = '#2a1b0a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.stroke();
 };
@@ -3799,8 +3904,9 @@ const setHills = pct => {
 // Virtual gears, for a smart trainer that takes the gradient. There is no real chain to move, so a gear change
 // nudges the gradient the trainer is told: each gear above the middle one feels like 0.7 % more slope, each one
 // below like 0.7 % less. It works on the flat too, and never changes your speed in the game, only how the pedals feel.
-const GEARS = 12, GEAR_MID = 6, GEAR_STEP = 0.7;
+const GEARS = Math.max(2, Math.round(rideCfg('trainer.gears.count', 12))), GEAR_MID = Math.max(1, Math.min(GEARS, Math.round(rideCfg('trainer.gears.middle', 6)))), GEAR_STEP = rideCfg('trainer.gears.stepPercent', 0.7);
 let GEAR = GEAR_MID;
+$('h-ge').textContent = $('gval').textContent = GEAR;       // the start gear, which may not be the one the page was written with
 st.bike = bike; st.sendGrade = () => sendGrade();   // for testing without a trainer
 st.useTrainer = dev => useTrainer(dev);
 const setGear = n => {
@@ -3829,8 +3935,8 @@ $('hmore').addEventListener('click', () => setHills(HILLS * 100 + 10));
    before it shifts, and five between shifts, so one hard push or a short pause does not move it. Pedals stopped (under 20 rpm) never shifts down. */
 const AUTO_KEY = 'golden-hour-ride-auto';
 /* auto: start */
-const AUTO = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem(AUTO_KEY)) || {}; } catch {} return { on: !!a.on, lo: isFinite(a.lo) ? a.lo : 60, hi: isFinite(a.hi) ? a.hi : 90, dir: 0, since: 0, last: -1e9 }; })();
-const AUTO_WAIT = 3000, AUTO_GAP = 5000, AUTO_IDLE = 20;
+const AUTO = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem(AUTO_KEY)) || {}; } catch {} const lo = Math.max(30, Math.min(130, isFinite(a.lo) ? a.lo : 60)); return { on: !!a.on, lo, hi: Math.max(lo + 10, Math.min(140, isFinite(a.hi) ? a.hi : 90)), dir: 0, since: 0, last: -1e9 }; })();
+const AUTO_WAIT = rideCfg('trainer.autoGears.waitSeconds', 3) * 1000, AUTO_GAP = rideCfg('trainer.autoGears.gapSeconds', 5) * 1000, AUTO_IDLE = rideCfg('trainer.autoGears.idleRpm', 20);
 const autoSave = () => { try { localStorage.setItem(AUTO_KEY, JSON.stringify({ on: AUTO.on, lo: AUTO.lo, hi: AUTO.hi })); } catch {} };
 const autoLabel = () => {
   $('alval').textContent = AUTO.lo + ' rpm'; $('ahval').textContent = AUTO.hi + ' rpm';
@@ -3874,8 +3980,8 @@ function simParams(gradePct) {
   d.setUint8(0, OP_SIM);
   d.setInt16(1, 0, true);                                   // wind speed, 0.001 m/s
   d.setInt16(3, Math.round(gradePct * 100), true);          // gradient, 0.01 %
-  d.setUint8(5, Math.round(0.004 / 0.0001));                // rolling resistance, 0.0001
-  d.setUint8(6, Math.round(0.5 * 1.2 * 0.32 / 0.01));       // drag (half rho CdA), 0.01 kg/m
+  d.setUint8(5, Math.min(255, Math.round(CRR / 0.0001)));    // rolling resistance, 0.0001
+  d.setUint8(6, Math.min(255, Math.round(0.5 * RHO * CDA / 0.01)));   // drag (half rho CdA), 0.01 kg/m
   return d;
 }
 
@@ -4572,7 +4678,7 @@ addEventListener('pointerdown', startAudio); addEventListener('keydown', startAu
 
 /* ---------- ride ---------- */
 const QS = new URLSearchParams(location.search), STILL = QS.has('still'), PH = { h: +QS.get('camh') || 1.52, look: QS.has('looky') ? +QS.get('looky') : 0.3, fov: +QS.get('fov') || 0 };      // photo mode: where the still camera stands and looks
-const MASS = 80, LANE = STILL || COAST ? 0 : -1.75, clock = new THREE.Clock();      // on the coast you have the road to yourself, so you ride the crown of it
+const MASS = rideCfg('ride.riderMassKg', 80), LANE = STILL || COAST ? 0 : rideCfg('ride.laneOffsetM', -1.75), clock = new THREE.Clock();      // on the coast you have the road to yourself, so you ride the crown of it
 const pose = mkPose(), ahead = mkPose(), probe = mkPose(), look = new V3(), sunNdc = new V3(), fwd = new V3();
 
 /* ---------- pacer: a computer rider who holds a steady power on the same road ----------
@@ -4649,7 +4755,7 @@ function stepPacer(dt) {
     const want = pacer.wait && pacer.secs > 20 ? pacer.watts * 0.55 : pacer.watts;
     pacer.pw += (want - pacer.pw) * Math.min(1, dt * 1.5);
     const v = pacer.v, slope = pp.t.y > 0 ? pp.t.y : pp.t.y * 0.5, brake = v > 15 ? MASS * 0.5 * (v - 15) : 0;
-    const force = pacer.pw / Math.max(v, 2) - MASS * 9.81 * (slope + 0.004) - 0.5 * 1.2 * 0.32 * v * v - brake;
+    const force = pacer.pw / Math.max(v, 2) - MASS * 9.81 * (slope + CRR) - 0.5 * RHO * CDA * v * v - brake;
     pacer.v = Math.max(0.5, v + force / MASS * dt);
     pacer.gap += (pacer.v - st.v) * dt;
     pacer.secs = pacer.gap > 0 ? pacer.gap / Math.max(st.v, 1.5) : pacer.gap / Math.max(pacer.v, 1.5);
@@ -4753,7 +4859,7 @@ const levelTable = watts => {
     while (p < LEN) {
       while (next < LN && p >= next * LSTEP) T[next++] = t;
       const y = slopes[Math.min(LN, Math.round(p / LSTEP))], slope = y > 0 ? y : y * 0.5, brake = v > 15 ? MASS * 0.5 * (v - 15) : 0;
-      v = Math.max(0.5, v + (watts / Math.max(v, 2) - MASS * 9.81 * (slope + 0.004) - 0.5 * 1.2 * 0.32 * v * v - brake) / MASS * 0.1);
+      v = Math.max(0.5, v + (watts / Math.max(v, 2) - MASS * 9.81 * (slope + CRR) - 0.5 * RHO * CDA * v * v - brake) / MASS * 0.1);
       p += v * 0.1; t += 0.1;
     }
     T[LN] = t;
@@ -5209,7 +5315,7 @@ function tick() {
   at(st.s, pose);
   // Descents count half, and above 54 km/h the rider feathers the brakes, so speed does not run away downhill.
   const v = st.v, slope = pose.t.y > 0 ? pose.t.y : pose.t.y * 0.5, brake = v > 15 ? MASS * 0.5 * (v - 15) : 0;
-  const force = st.power / Math.max(v, 2) - MASS * 9.81 * (slope + 0.004) - 0.5 * 1.2 * 0.32 * v * v - brake;
+  const force = st.power / Math.max(v, 2) - MASS * 9.81 * (slope + CRR) - 0.5 * RHO * CDA * v * v - brake;
   st.v = Math.max(0.5, v + force / MASS * dt);
   if (st.game) st.v = st.game.speed(v, dt);               // Present Run: speed follows how hard you pedal against your own usual effort, not your weight or the hill
   if (SCENERY !== null) {
@@ -5299,6 +5405,7 @@ function tick() {
     $('h-gr').textContent = (grade >= 0 ? '+' : '') + grade.toFixed(1);
     $('h-di').textContent = (st.dist / 1000).toFixed(2);
     if (MAP.on) mapDraw();
+    profSample();
     if (PROF.on) profDraw();
     if (st.stream && st.stream.on) {                         // the strip for viewers: who and where, then how it is going
       $('sb-a').textContent = [st.stream.name, st.place, 'Lap ' + lap.n].filter(Boolean).join(' · ');
