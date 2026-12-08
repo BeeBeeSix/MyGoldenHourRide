@@ -461,6 +461,7 @@
 (() => {
   const Q = [
     ["Don't buy upgrades, ride up grades.", 'Eddy Merckx'],
+	
     ['Ride as much or as little, or as long or as short as you feel. But ride.', 'Eddy Merckx'],
     ['It never gets easier, you just go faster.', 'Greg LeMond'],
     ['Ride your bike, ride your bike, ride your bike.', 'Fausto Coppi'],
@@ -1430,12 +1431,21 @@ if (!PORT) {
   const PER = 40, COUNT = 7000, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0), sc = new V3(), ps = new V3(), col = new THREE.Color();
   const build = c0 => {
     const mesh = new THREE.InstancedMesh(tuftGeo, grassMat, COUNT);
+
     for (let k = 0; k < COUNT; k++) {
       const i = c0 + Math.floor(rnd() * PER), side = rnd() < 0.5 ? -1 : 1, d = 3.55 + Math.pow(rnd(), 1.6) * 12.5, j = (rnd() - 0.5) * 1.5;
       const x = P[i].x + R[i].x * side * d + T[i].x * j, z = P[i].z + R[i].z * side * d + T[i].z * j;
+      let onPath = false;
+      if (real && real.osm.paths) {
+        for (const [x1, z1, x2, z2, w] of real.osm.paths) {
+          const dx = x2 - x1, dz = z2 - z1, l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / l2));
+          if (Math.hypot(x - (x1 + dx * t), z - (z1 + dz * t)) < (w || 2.0) * 0.5 + 0.4) { onPath = true; break; }
+        }
+      }
       let y = meshH(x, z);
       if (d < 6.8) y = Math.max(y, P[i].y + T[i].y * j - 0.72 * (d - 3.5) / 3.3);
-      const tall = (0.28 + rnd() * 0.5 + (d > 5 ? rnd() * 0.25 : 0)) * (ALPINE ? 0.8 : 1);
+      const tall = onPath ? 0 : (0.28 + rnd() * 0.5 + (d > 5 ? rnd() * 0.25 : 0)) * (ALPINE ? 0.8 : 1);
       ps.set(x, y - 0.03, z); q.setFromAxisAngle(up, rnd() * 6.283); sc.set(0.5 + rnd() * 0.5, tall, 0.5 + rnd() * 0.5);
       mesh.setMatrixAt(k, m4.compose(ps, q, sc));
       mesh.setColorAt(k, ALPINE ? col.setHSL(0.14 + rnd() * 0.07, 0.2 + rnd() * 0.22, 0.5 + rnd() * 0.25) : col.setHSL(0.19 + rnd() * 0.07, 0.25 + rnd() * 0.25, 0.5 + rnd() * 0.25));
@@ -1544,6 +1554,31 @@ if (!PORT) {
     for (let j = j0 - n; j <= j0 + n; j++) for (let i = i0 - n; i <= i0 + n; i++) {
       if (i < 0 || j < 0 || i > TG || j > TG) continue;
       const k = j * TW + i; data[k * 4 + 2] = Math.max(data[k * 4 + 2], s.amt * smooth(s.r, s.r * 0.55, Math.hypot(tPos[k * 3] - s.x, tPos[k * 3 + 2] - s.z)));
+    }
+  }
+  // Clear procedural meadow grass along DXF paths and water polygons
+  if (real && real.osm.paths && real.osm.paths.length) {
+    for (const [x1, z1, x2, z2, width] of real.osm.paths) {
+      const clearR = (width || 2.0) * 0.5 + 4.5; // Path half-width + blend margin
+      const xMin = Math.min(x1, x2) - clearR, xMax = Math.max(x1, x2) + clearR;
+      const zMin = Math.min(z1, z2) - clearR, zMax = Math.max(z1, z2) + clearR;
+      const i0 = Math.max(0, Math.floor((xMin + TS / 2) / TC));
+      const i1 = Math.min(TG, Math.ceil((xMax + TS / 2) / TC));
+      const j0 = Math.max(0, Math.floor((zMin + TS / 2) / TC));
+      const j1 = Math.min(TG, Math.ceil((zMax + TS / 2) / TC));
+      const dx = x2 - x1, dz = z2 - z1, len2 = dx * dx + dz * dz || 1;
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const k = j * TW + i;
+          const px = tPos[k * 3], pz = tPos[k * 3 + 2];
+          const t = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / len2));
+          const dist = Math.hypot(px - (x1 + dx * t), pz - (z1 + dz * t));
+          if (dist < clearR) {
+            // Map dist [0..clearR] into [0..14] so smoothstep(12.5, 16.5, fl.y) fades grass out cleanly
+            data[k * 4 + 1] = Math.min(data[k * 4 + 1], (dist / clearR) * 13.5);
+          }
+        }
+      }
     }
   }
   const field = new THREE.DataTexture(data, TW, TW, THREE.RGBAFormat, THREE.FloatType); field.needsUpdate = true;
@@ -1984,8 +2019,18 @@ if (!PORT && !COAST) {
   const spots = [];
   const built = new Set(), cellKey = (x, z) => Math.floor(x / 10) * 4096 + Math.floor(z / 10);
   if (real) {
-    for (const [bx, bz, w] of real.osm.buildings) for (let dx = -w / 2 - 4; dx <= w / 2 + 4; dx += 10) for (let dz = -w / 2 - 4; dz <= w / 2 + 4; dz += 10) built.add(cellKey(bx + dx, bz + dz));
-    for (const [x, z] of real.osm.trees) { const nr = nearRoad(x, z); if (!nr || nr.d > 5.5) spots.push([x, meshH(x, z), z]); }     // mapped street and field trees
+    for (const b of real.osm.buildings) {
+      if (Array.isArray(b[0])) {
+        for (const [px, pz] of b[0]) built.add(cellKey(px, pz));
+      } else {
+        const [bx, bz, w] = b;
+        for (let dx = -w / 2 - 4; dx <= w / 2 + 4; dx += 10) for (let dz = -w / 2 - 4; dz <= w / 2 + 4; dz += 10) built.add(cellKey(bx + dx, bz + dz));
+      }
+    }
+    for (const [x, z, r] of real.osm.trees) {
+      const nr = nearRoad(x, z);
+      if (!nr || nr.d > 5.5) spots.push([x, meshH(x, z), z, r ? Math.max(0.4, r / 3.8) : null]);
+    }
   }
   for (let n = 0; n < (real ? 320000 : ALPINE ? 280000 : 70000) && spots.length < (real ? 26000 : ALPINE ? 13000 : 7000); n++) {
     const x = (rnd() - 0.5) * TS * 0.78, z = (rnd() - 0.5) * TS * 0.78, nr = nearRoad(x, z), d = nr ? nr.d : 999;
@@ -2005,8 +2050,8 @@ if (!PORT && !COAST) {
   const fol = new THREE.InstancedMesh(folGeo, folMat, spots.length);
   const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x33251a, roughness: 1 }), spots.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0), sc = new V3(), ps = new V3(), col = new THREE.Color();
-  spots.forEach(([x, y, z], i) => {
-    const s = 0.9 + rnd() * 0.9;
+  spots.forEach(([x, y, z, customS], i) => {
+    const s = customS || (0.9 + rnd() * 0.9);
     ps.set(x, y - 0.3, z); q.setFromAxisAngle(up, rnd() * 6.283); sc.set(s * (0.85 + rnd() * 0.3), s, s * (0.85 + rnd() * 0.3));
     m4.compose(ps, q, sc); fol.setMatrixAt(i, m4); trunk.setMatrixAt(i, m4);
     if (XMAS && xl.p.length < 110000 * 3) {            // fairy lights wound round the trees beside the road
@@ -2455,69 +2500,388 @@ if (XMAS) {
 }
 
 /* ---------- buildings, hedges and walls (real courses) ---------- */
-if (real && real.osm.buildings.length) {
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0), sc = new V3(), ps = new V3(), col = new THREE.Color();
+if (real && (real.osm.buildings.length || (real.osm.lines && real.osm.lines.length) || (real.osm.paths && real.osm.paths.length) || (real.osm.water && real.osm.water.length) || (real.osm.posts && real.osm.posts.length))) {
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0), sc = new V3(), ps = new V3();
   const speck = (g, w, h, base, spread, n) => { for (let i = 0; i < n; i++) { const l = base + (rnd() - 0.5) * spread | 0; g.fillStyle = `rgba(${l},${l - 4},${l - 14},0.5)`; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 5, 1 + rnd() * 2); } };
-  // one bay of wall with one window; repeated across each wall so windows are never cut in half
-  const [wc, wg] = canvas2d(128, 128);
-  wg.fillStyle = '#d9d2c2'; wg.fillRect(0, 0, 128, 128); speck(wg, 128, 128, 205, 50, 900);
-  wg.fillStyle = '#efebe0'; wg.fillRect(40, 30, 48, 64);
-  wg.fillStyle = '#27303a'; wg.fillRect(44, 34, 40, 56);
-  wg.fillStyle = '#efebe0'; wg.fillRect(63, 34, 2, 56); wg.fillRect(44, 61, 40, 2); wg.fillRect(36, 94, 56, 5);
-  const wallMap = new THREE.CanvasTexture(wc); wallMap.wrapS = wallMap.wrapT = THREE.RepeatWrapping; wallMap.colorSpace = THREE.SRGBColorSpace; wallMap.anisotropy = MAX_ANISO;
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallMap, roughness: 0.95 });
-  wallMat.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-      #ifdef USE_INSTANCING
-        float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz), sz = length(instanceMatrix[2].xyz);
-        vMapUv = uv * vec2(max(1., floor((abs(normal.x) > 0.5 ? sz : sx) / 3.4 + 0.5)), max(1., floor(sy / 2.8 + 0.5)));
-      #endif`);
-  };
-  const hip = new THREE.BufferGeometry();          // a hipped roof: four slopes up to a short ridge
-  hip.setAttribute('position', new THREE.Float32BufferAttribute([
-    -.5, 0, -.5, -.25, 1, 0, .25, 1, 0,   -.5, 0, -.5, .25, 1, 0, .5, 0, -.5,
-    -.5, 0, .5, .5, 0, .5, .25, 1, 0,     -.5, 0, .5, .25, 1, 0, -.25, 1, 0,
-    -.5, 0, -.5, -.5, 0, .5, -.25, 1, 0,   .5, 0, .5, .5, 0, -.5, .25, 1, 0], 3));
-  hip.computeVertexNormals();
-  const B = real.osm.buildings, box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const roofMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  const walls = new THREE.InstancedMesh(box, wallMat, B.length), pitched = new THREE.InstancedMesh(hip, roofMat, B.length), flat = new THREE.InstancedMesh(box, roofMat, B.length);
-  let np = 0, nf = 0, nw = 0;
-  const SHOW_TOWN = false;     // 19th-century Leckhampton: a village among fields, so the modern town is left out
-  const KEEP_OUT = 150;        // simple house shapes only hold up at a distance, so none are drawn near the road
-  const farFromRoad = (x, z) => { for (let k = 0; k < N; k += 8) { const ex = P[k].x - x, ez = P[k].z - z; if (ex * ex + ez * ez < KEEP_OUT * KEEP_OUT) return false; } return true; };
-  B.forEach(([x, z, w, d, ang, h, roof]) => {
-    if (!SHOW_TOWN || !farFromRoad(x, z)) return;
-    const i = nw++;
-    const c = Math.cos(ang), sn = Math.sin(ang);
-    let lo = 1e9, hi = -1e9;
-    for (const [u, v] of [[0, 0], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [-w / 2, -d / 2]]) { const y = meshH(x + u * c - v * sn, z + u * sn + v * c); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    q.setFromAxisAngle(up, -ang);
-    walls.setMatrixAt(i, m4.compose(ps.set(x, lo - 0.4, z), q, sc.set(w, h + hi - lo + 0.4, d)));
-    walls.setColorAt(i, col.setHSL(0.1, 0.2, 0.56 + rnd() * 0.08));                // one muted stone, so the town reads as a single mass
-    const slate = col.setHSL(0.6, 0.06, 0.2 + rnd() * 0.06);
-    if (roof) { pitched.setMatrixAt(np, m4.compose(ps.set(x, hi + h, z), q, sc.set(w + 0.8, Math.min(3.4, d * 0.34), d + 0.8))); pitched.setColorAt(np++, slate); }
-    else { flat.setMatrixAt(nf, m4.compose(ps.set(x, hi + h, z), q, sc.set(w + 0.3, 0.3, d + 0.3))); flat.setColorAt(nf++, slate); }
-  });
-  walls.count = nw; pitched.count = np; flat.count = nf;
-  for (const m of [walls, pitched, flat]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
 
-  // hedges and dry-stone walls, laid in short pieces that follow the ground
-  const [hc, hg] = canvas2d(64, 64); hg.fillStyle = '#263a17'; hg.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 500; i++) { const l = 30 + rnd() * 50 | 0; hg.fillStyle = `rgb(${l * 0.7 | 0},${l + 20},${l * 0.4 | 0})`; hg.fillRect(rnd() * 64, rnd() * 64, 2 + rnd() * 3, 2 + rnd() * 3); }
-  const [sc2, sg] = canvas2d(64, 64); sg.fillStyle = '#9c927c'; sg.fillRect(0, 0, 64, 64); speck(sg, 64, 64, 150, 90, 500);
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const L = real.osm.lines, kinds = [
-    new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: tex(hc), roughness: 1 }), L.length),
-    new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: tex(sc2), roughness: 1 }), L.length)], n = [0, 0];
-  for (const [x1, z1, x2, z2, kind] of L) {
-    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, len = Math.hypot(x2 - x1, z2 - z1);
-    q.setFromAxisAngle(up, -Math.atan2(z2 - z1, x2 - x1));
-    kinds[kind].setMatrixAt(n[kind]++, m4.compose(ps.set(mx, meshH(mx, mz) - 0.5, mz), q, kind ? sc.set(len + 0.3, 1.6, 0.55) : sc.set(len + 0.5, 2.1 + rnd() * 0.3, 1.3 + rnd() * 0.3)));
+// 1. BUILDINGS: exact polygon footprints [ring, h, roofStyle]
+  if (real.osm.buildings.length) {
+    const BUILDING_LIFT = 1.5; // Increase or decrease (in metres) to raise/lower buildings relative to ground
+    const [wc, wg] = canvas2d(128, 128);
+    wg.fillStyle = '#d9d2c2'; wg.fillRect(0, 0, 128, 128); speck(wg, 128, 128, 205, 50, 900);
+    wg.fillStyle = '#efebe0'; wg.fillRect(40, 30, 48, 64);
+    wg.fillStyle = '#27303a'; wg.fillRect(44, 34, 40, 56);
+    wg.fillStyle = '#efebe0'; wg.fillRect(63, 34, 2, 56); wg.fillRect(44, 61, 40, 2); wg.fillRect(36, 94, 56, 5);
+    const wallMap = new THREE.CanvasTexture(wc); wallMap.wrapS = wallMap.wrapT = THREE.RepeatWrapping; wallMap.colorSpace = THREE.SRGBColorSpace; wallMap.anisotropy = MAX_ANISO;
+
+    const polyWallMat = new THREE.MeshStandardMaterial({ map: wallMap, roughness: 0.92, vertexColors: true });
+    const polyRoofMat = new THREE.MeshStandardMaterial({ roughness: 0.82, vertexColors: true, side: THREE.DoubleSide });
+
+    const SHOW_ALL_BUILDINGS = COURSE === 'airportloop' || Array.isArray(real.osm.buildings[0][0]);
+    const KEEP_OUT = 150;
+    const farFromRoad = (x, z) => { for (let k = 0; k < N; k += 8) { const ex = P[k].x - x, ez = P[k].z - z; if (ex * ex + ez * ez < KEEP_OUT * KEEP_OUT) return false; } return true; };
+
+	const buildPitchedRoof = (ringPts, eaveY, rCol) => {
+      const EAVE_OUT = -0.55;  // Overhang distance past the walls (in metres)
+      const EAVE_DROP = 0.18; // How far the fascia drops below the top of the wall
+
+      // Ensure counter-clockwise winding in XZ so outward normals and upward faces are consistent
+      let area2 = 0;
+      for (let i = 0; i < ringPts.length; i++) {
+        const [x1, z1] = ringPts[i], [x2, z2] = ringPts[(i + 1) % ringPts.length];
+        area2 += (x1 * z2 - x2 * z1);
+      }
+      const ordered = area2 < 0 ? [...ringPts].reverse() : ringPts;
+      const n = ordered.length;
+
+      // Offset each edge outward by EAVE_OUT and intersect consecutive offset lines for mitered eave corners
+      const eavePts = [];
+      for (let i = 0; i < n; i++) {
+        const [x0, z0] = ordered[(i - 1 + n) % n];
+        const [x1, z1] = ordered[i];
+        const [x2, z2] = ordered[(i + 1) % n];
+
+        const l1 = Math.hypot(x1 - x0, z1 - z0) || 1;
+        const l2 = Math.hypot(x2 - x1, z2 - z1) || 1;
+        // Outward normals for CCW polygon in XZ (where +X is right, +Z is south/down)
+        const nx1 = -(z1 - z0) / l1, nz1 = (x1 - x0) / l1;
+        const nx2 = -(z2 - z1) / l2, nz2 = (x2 - x1) / l2;
+
+        const bx = nx1 + nx2, bz = nz1 + nz2;
+        const bLen = Math.hypot(bx, bz);
+        if (bLen < 0.01) {
+          eavePts.push([x1 + nx1 * EAVE_OUT, z1 + nz1 * EAVE_OUT]);
+        } else {
+          // Clamp miter length at sharp acute corners so eaves don't spike
+          const scale = Math.min(EAVE_OUT * 2.5, EAVE_OUT / Math.max(0.35, (bx * nx1 + bz * nz1) / bLen));
+          eavePts.push([x1 + (bx / bLen) * scale, z1 + (bz / bLen) * scale]);
+        }
+      }
+
+      // Align ridge along the longest wall
+      let bestLen = 0, ux = 1, uz = 0;
+      for (let i = 0; i < n; i++) {
+        const [x1, z1] = eavePts[i], [x2, z2] = eavePts[(i + 1) % n];
+        const L = Math.hypot(x2 - x1, z2 - z1);
+        if (L > bestLen) { bestLen = L; ux = (x2 - x1) / L; uz = (z2 - z1) / L; }
+      }
+      const vx = -uz, vz = ux;
+      let uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9;
+      for (const [px, pz] of eavePts) {
+        const u = px * ux + pz * uz, v = px * vx + pz * vz;
+        uMin = Math.min(uMin, u); uMax = Math.max(uMax, u);
+        vMin = Math.min(vMin, v); vMax = Math.max(vMax, v);
+      }
+      const spanU = uMax - uMin, spanV = vMax - vMin, vMid = (vMin + vMax) * 0.5;
+      const inset = Math.min(spanV * 0.5, spanU * 0.35);
+      const uA = uMin + inset, uB = uMax - inset;
+      const peakY = eaveY + Math.min(3.2, Math.max(1.1, spanV * 0.25));
+      const rA = [uA * ux + vMid * vx, peakY, uA * uz + vMid * vz];
+      const rB = [uB * ux + vMid * vx, peakY, uB * uz + vMid * vz];
+
+      const pos = [], cols = [];
+      const soffitCol = rCol.clone().multiplyScalar(0.55); // Darker underside shadow for eaves
+      const pushTri = (a, b, c, col = rCol) => {
+        pos.push(...a, ...b, ...c);
+        cols.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
+      };
+
+      const rimY = eaveY - EAVE_DROP;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const [ex1, ez1] = eavePts[i], [ex2, ez2] = eavePts[j];
+        const [wx1, wz1] = ordered[i], [wx2, wz2] = ordered[j];
+        const e1 = [ex1, rimY, ez1], e2 = [ex2, rimY, ez2];
+        const w1 = [wx1, rimY, wz1], w2 = [wx2, rimY, wz2];
+
+        // 1. Sloped upper roof panels to ridge
+        const u1 = ex1 * ux + ez1 * uz, u2 = ex2 * ux + ez2 * uz;
+        const p1 = Math.abs(u1 - uA) <= Math.abs(u1 - uB) ? rA : rB;
+        const p2 = Math.abs(u2 - uA) <= Math.abs(u2 - uB) ? rA : rB;
+        pushTri(e1, p1, e2);
+        if (p1 !== p2) pushTri(e2, p1, p2);
+
+        // 2. Underside soffit quad connecting eave rim back to the wall
+        pushTri(e1, e2, w1, soffitCol);
+        pushTri(e2, w2, w1, soffitCol);
+      }
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      g.computeVertexNormals();
+      return g;
+    };
+
+    for (const b of real.osm.buildings) {
+      if (!Array.isArray(b[0])) continue;
+      const [ring, h, roofStyle] = b;
+      if (ring.length < 4) continue;
+      let lo = 1e9, hi = -1e9, cx = 0, cz = 0;
+      const pts2d = [], openRing = [];
+      for (let i = 0; i < ring.length - 1; i++) {
+        const [px, pz] = ring[i];
+        const y = meshH(px, pz);
+        lo = Math.min(lo, y); hi = Math.max(hi, y);
+        cx += px; cz += pz;
+        pts2d.push(new THREE.Vector2(px, -pz));
+        openRing.push([px, pz]);
+      }
+      cx /= pts2d.length; cz /= pts2d.length;
+      if (!SHOW_ALL_BUILDINGS && !farFromRoad(cx, cz)) continue;
+
+      const baseH = h + (hi - lo) + 0.4 + BUILDING_LIFT;
+      const eaveY = hi + h + BUILDING_LIFT;
+      const shape = new THREE.Shape(pts2d);
+      const wCol = new THREE.Color().setHSL(0.1, 0.16 + rnd() * 0.08, 0.62 + rnd() * 0.14);
+      const rCol = new THREE.Color().setHSL(0.6, 0.06, 0.22 + rnd() * 0.08);
+
+      const ext = new THREE.ExtrudeGeometry(shape, { depth: baseH, bevelEnabled: false });
+      ext.rotateX(-Math.PI / 2);
+      ext.translate(0, lo - 0.4, 0);
+
+      const uv = ext.attributes.uv, pos = ext.attributes.position, nrm = ext.attributes.normal;
+      const wCols = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(nrm.getY(i)) < 0.5) {
+          uv.setXY(i, uv.getX(i) / 3.4, (pos.getY(i) - (lo - 0.4)) / 2.8);
+          wCols.set([wCol.r, wCol.g, wCol.b], i * 3);
+        } else {
+          uv.setXY(i, pos.getX(i) / 4, pos.getZ(i) / 4);
+          wCols.set([rCol.r, rCol.g, rCol.b], i * 3);
+        }
+      }
+      ext.setAttribute('color', new THREE.BufferAttribute(wCols, 3));
+      const mWall = new THREE.Mesh(ext, polyWallMat);
+      mWall.castShadow = mWall.receiveShadow = true;
+      scene.add(mWall);
+
+      if (roofStyle === 1) {
+        const mRoof = new THREE.Mesh(buildPitchedRoof(openRing, eaveY, rCol), polyRoofMat);
+        mRoof.castShadow = mRoof.receiveShadow = true;
+        scene.add(mRoof);
+      } else {
+        const parapetH = 0.35, parapetT = 0.28;
+        const trimCol = wCol.clone().multiplyScalar(0.88);
+        for (let i = 0; i < openRing.length; i++) {
+          const [x1, z1] = openRing[i], [x2, z2] = openRing[(i + 1) % openRing.length];
+          const segLen = Math.hypot(x2 - x1, z2 - z1);
+          if (segLen < 0.1) continue;
+          const pSeg = new THREE.BoxGeometry(segLen + parapetT, parapetH, parapetT);
+          pSeg.rotateY(-Math.atan2(z2 - z1, x2 - x1));
+          pSeg.translate((x1 + x2) / 2, eaveY + parapetH * 0.5, (z1 + z2) / 2);
+          const pCount = pSeg.attributes.position.count, pCols = new Float32Array(pCount * 3);
+          for (let k = 0; k < pCount; k++) pCols.set([trimCol.r, trimCol.g, trimCol.b], k * 3);
+          pSeg.setAttribute('color', new THREE.BufferAttribute(pCols, 3));
+          const mTrim = new THREE.Mesh(pSeg, polyRoofMat);
+          mTrim.castShadow = mTrim.receiveShadow = true;
+          scene.add(mTrim);
+        }
+        const cap = new THREE.ShapeGeometry(shape);
+        cap.rotateX(-Math.PI / 2);
+        cap.translate(0, eaveY + 0.03, 0);
+        const cPos = cap.attributes.position, rCols = new Float32Array(cPos.count * 3);
+        for (let i = 0; i < cPos.count; i++) rCols.set([rCol.r, rCol.g, rCol.b], i * 3);
+        cap.setAttribute('color', new THREE.BufferAttribute(rCols, 3));
+        const mCap = new THREE.Mesh(cap, polyRoofMat);
+        mCap.castShadow = mCap.receiveShadow = true;
+        scene.add(mCap);
+      }
+    }
   }
-  kinds.forEach((m, k) => { m.count = n[k]; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); });
-}
+// 2. HEDGES (kind === 0) & OPEN POST-AND-RAIL FENCES (kind === 1)
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  if (real.osm.lines && real.osm.lines.length) {
+    const hedgeSegs = real.osm.lines.filter(l => l[4] === 0);
+    const fenceSegs = real.osm.lines.filter(l => l[4] !== 0);
 
+    if (hedgeSegs.length) {
+      const [hc, hg] = canvas2d(64, 64); hg.fillStyle = '#263a17'; hg.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 500; i++) { const l = 30 + rnd() * 50 | 0; hg.fillStyle = `rgb(${l * 0.7 | 0},${l + 20},${l * 0.4 | 0})`; hg.fillRect(rnd() * 64, rnd() * 64, 2 + rnd() * 3, 2 + rnd() * 3); }
+      const hTex = new THREE.CanvasTexture(hc); hTex.wrapS = hTex.wrapT = THREE.RepeatWrapping; hTex.colorSpace = THREE.SRGBColorSpace;
+      const hedgeMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: hTex, roughness: 1 }), hedgeSegs.length);
+      hedgeSegs.forEach(([x1, z1, x2, z2, , customH], i) => {
+        const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, len = Math.hypot(x2 - x1, z2 - z1);
+        const h = customH && customH > 0 ? customH : (2.1 + rnd() * 0.3);
+        q.setFromAxisAngle(up, -Math.atan2(z2 - z1, x2 - x1));
+        hedgeMesh.setMatrixAt(i, m4.compose(ps.set(mx, meshH(mx, mz) - 0.3, mz), q, sc.set(len + 0.5, h + 0.3, 1.3 + rnd() * 0.3)));
+      });
+      hedgeMesh.castShadow = hedgeMesh.receiveShadow = true; hedgeMesh.frustumCulled = false;
+      scene.add(hedgeMesh);
+    }
+
+    if (fenceSegs.length) {
+      const fPosts = [], fRails = [];
+      for (const [x1, z1, x2, z2, , customH] of fenceSegs) {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        if (len < 0.2) continue;
+        const h = customH && customH > 0 ? customH : 1.5;
+        const spans = Math.max(1, Math.round(len / 3.0));
+        for (let k = 0; k <= spans; k++) {
+          const t = k / spans, px = x1 + (x2 - x1) * t, pz = z1 + (z2 - z1) * t;
+          if (!fPosts.some(p => Math.hypot(p.x - px, p.z - pz) < 0.25)) {
+            fPosts.push({ x: px, y: meshH(px, pz) - 0.05, z: pz, h });
+          }
+        }
+        fRails.push({ a: new V3(x1, meshH(x1, z1) - 0.05, z1), b: new V3(x2, meshH(x2, z2) - 0.05, z2), h });
+      }
+      const fenceWood = imgWood
+        ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, map: imgTex(imgWood, true), normalMap: imgWoodN ? imgTex(imgWoodN) : null, normalScale: new THREE.Vector2(2.2, 2.2) })
+        : new THREE.MeshStandardMaterial({ color: 0x8c5a2e, roughness: 1 });
+      if (imgWood) fenceWood.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = pow(diffuseColor.rgb * vec3(2.5, 1.75, 1.15), vec3(1.25));'); };
+
+      const postG = new THREE.CylinderGeometry(0.08, 0.10, 1, 7).translate(0, 0.5, 0);
+      const railG = new THREE.BoxGeometry(0.055, 0.15, 1).translate(0, 0, 0.5);
+      const postM = new THREE.InstancedMesh(postG, fenceWood, fPosts.length);
+      const railM = new THREE.InstancedMesh(railG, fenceWood, fRails.length * 3);
+      const fObj = new THREE.Object3D(), fCol = new THREE.Color();
+
+      fPosts.forEach((p, i) => {
+        fObj.position.set(p.x, p.y - 0.15, p.z);
+        fObj.rotation.set((rnd() - 0.5) * 0.06, rnd() * 6.283, (rnd() - 0.5) * 0.06);
+        fObj.scale.set(0.9 + rnd() * 0.2, p.h + 0.15, 0.9 + rnd() * 0.2);
+        fObj.updateMatrix();
+        postM.setMatrixAt(i, fObj.matrix);
+        const t = 0.72 + rnd() * 0.35;
+        postM.setColorAt(i, fCol.setRGB(t, t * (0.94 + rnd() * 0.1), t * (0.9 + rnd() * 0.15)));
+      });
+      fRails.forEach(({ a, b, h }, i) => {
+        [0.32 * h, 0.60 * h, 0.88 * h].forEach((rh, r) => {
+          fObj.position.set(a.x, a.y + rh, a.z);
+          fObj.lookAt(b.x, b.y + rh, b.z);
+          fObj.scale.set(0.9 + rnd() * 0.25, 0.9 + rnd() * 0.2, a.distanceTo(b) + 0.1);
+          fObj.updateMatrix();
+          railM.setMatrixAt(i * 3 + r, fObj.matrix);
+          const t = 0.70 + rnd() * 0.38;
+          railM.setColorAt(i * 3 + r, fCol.setRGB(t, t * (0.94 + rnd() * 0.1), t * (0.9 + rnd() * 0.15)));
+        });
+      });
+      for (const m of [postM, railM]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+    }
+  }
+
+  // 3. PATHS [x1, z1, x2, z2, width] — auto-clipped at the road edge
+  if (real.osm.paths && real.osm.paths.length) {
+    const pathMat = new THREE.MeshStandardMaterial({
+      map: imgTex(imgGravel, true),
+      color: 0xd4cbb8,
+      roughness: 0.95,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+
+    const pathGroundY = (x, z) => {
+      let y = meshH(x, z);
+      const nr = nearRoad(x, z);
+      if (nr && nr.d < 6.8) {
+        const shY = nr.d <= 3.5 ? nr.y + 0.005 : nr.y + 0.005 - 0.725 * (nr.d - 3.5) / 3.3;
+        y = Math.max(y, shY);
+      }
+      return y + 0.06;
+    };
+
+    const pPos = [], pUv = [], pIdx = [];
+    for (const [x1, z1, x2, z2, width] of real.osm.paths) {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      if (len < 0.1) continue;
+      const hw = (width || 2.0) * 0.5;
+      const nx = -(z2 - z1) / len * hw, nz = (x2 - x1) / len * hw;
+      const minClearance = 3.5 + hw; // Auto-clip wherever path edge reaches the 3.5m tarmac
+      const steps = Math.max(1, Math.ceil(len / 0.5)); // 0.5m resolution for crisp road-edge clipping
+
+      for (let s = 0; s < steps; s++) {
+        const t0 = s / steps, t1 = (s + 1) / steps;
+        const tm = (t0 + t1) * 0.5;
+        const mx = x1 + (x2 - x1) * tm, mz = z1 + (z2 - z1) * tm;
+
+        // Skip this 0.5m slice if its center or either edge encroaches onto the road
+        const nrM = nearRoad(mx, mz);
+        const nrL = nearRoad(mx + nx, mz + nz);
+        const nrR = nearRoad(mx - nx, mz - nz);
+        if ((nrM && nrM.d < minClearance) || (nrL && nrL.d < 3.5) || (nrR && nrR.d < 3.5)) continue;
+
+        const c0x = x1 + (x2 - x1) * t0, c0z = z1 + (z2 - z1) * t0;
+        const c1x = x1 + (x2 - x1) * t1, c1z = z1 + (z2 - z1) * t1;
+        const l0x = c0x + nx, l0z = c0z + nz, r0x = c0x - nx, r0z = c0z - nz;
+        const l1x = c1x + nx, l1z = c1z + nz, r1x = c1x - nx, r1z = c1z - nz;
+
+        const base = pPos.length / 3;
+        pPos.push(
+          l0x, pathGroundY(l0x, l0z), l0z,
+          r0x, pathGroundY(r0x, r0z), r0z,
+          l1x, pathGroundY(l1x, l1z), l1z,
+          r1x, pathGroundY(r1x, r1z), r1z
+        );
+        pUv.push(
+          0, t0 * len / 3,
+          1, t0 * len / 3,
+          0, t1 * len / 3,
+          1, t1 * len / 3
+        );
+        pIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+    }
+
+    if (pPos.length) {
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pPos, 3));
+      pGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pUv, 2));
+      pGeo.setIndex(pIdx);
+      pGeo.computeVertexNormals();
+      const pathMesh = new THREE.Mesh(pGeo, pathMat);
+      pathMesh.receiveShadow = true;
+      pathMesh.renderOrder = 2;
+      scene.add(pathMesh);
+    }
+  }
+// 4. WATER POLYGONS
+  if (real.osm.water && real.osm.water.length) {
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x163d4a,
+      roughness: 0.12,
+      metalness: 0.1,
+      envMapIntensity: 1.25,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
+    });
+    for (const ring of real.osm.water) {
+      if (ring.length < 4) continue;
+      let sumY = 0, maxY = -1e9;
+      const pts2d = [];
+      for (let i = 0; i < ring.length - 1; i++) {
+        const [px, pz] = ring[i];
+        const y = meshH(px, pz);
+        sumY += y;
+        maxY = Math.max(maxY, y);
+        pts2d.push(new THREE.Vector2(px, -pz));
+      }
+      const waterY = (sumY / pts2d.length + maxY) * 0.5 + 0.15;
+      const wGeo = new THREE.ShapeGeometry(new THREE.Shape(pts2d));
+      wGeo.rotateX(-Math.PI / 2);
+      wGeo.translate(0, waterY, 0);
+      const waterMesh = new THREE.Mesh(wGeo, waterMat);
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+    }
+  }
+
+  // 5. POSTS / POLES [x, z, h]
+  if (real.osm.posts && real.osm.posts.length) {
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 1, 8).translate(0, 0.5, 0);
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x5c5349, roughness: 0.85, metalness: 0.2 });
+    const postMesh = new THREE.InstancedMesh(postGeo, postMat, real.osm.posts.length);
+    real.osm.posts.forEach(([px, pz, h], i) => {
+      const ph = h && h > 0 ? h : 2.0;
+      postMesh.setMatrixAt(i, m4.compose(ps.set(px, meshH(px, pz) - 0.15, pz), q.identity(), sc.set(1, ph + 0.15, 1)));
+    });
+    postMesh.castShadow = postMesh.receiveShadow = true;
+    postMesh.frustumCulled = false;
+    scene.add(postMesh);
+  }
+}
 /* ---------- clouds and dust motes ---------- */
 const hazeLum = (hazeCol.r + hazeCol.g + hazeCol.b) / 3;
 const uLid = { value: 0 }, uCloudLit = { value: new V3() }, uCloudDark = { value: new V3() }, uCloudHaze = { value: new V3() };
