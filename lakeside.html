@@ -383,20 +383,30 @@ const plant = (kind, spots, mats, variants) => {
 /* ---------- the verges: dry gold grass, red and orange bushes, and rocks ---------- */
 {
   const [gc, gg] = canvas2d(128, 128);
-  for (let i = 0; i < 70; i++) { const x = 10 + rnd() * 108, b = 36 + rnd() * 34 | 0; gg.strokeStyle = `rgb(${b * 3.4 | 0},${b * 2.5 | 0},${b * 1.1 | 0})`; gg.lineWidth = 1.2 + rnd();
-    gg.beginPath(); gg.moveTo(x, 128); gg.quadraticCurveTo(x + (rnd() - 0.5) * 20, 70, x + (rnd() - 0.5) * 40, 20 + rnd() * 60); gg.stroke(); }
+  // a clump of grass: thin tapered blades fanning out from a narrow base, the tallest ones bending over, darker low down
+  for (let i = 0; i < 46; i++) {
+    const bx = 64 + (rnd() - 0.5) * 18, a = (rnd() - 0.5) * 1.25, L = 40 + rnd() * 80, tx = bx + Math.sin(a) * L, ty = 128 - Math.cos(a) * L * (0.8 + rnd() * 0.2), bend = (rnd() - 0.5) * 30 + Math.sign(a) * L * 0.18, w = 1.3 + rnd() * 1.6;
+    const pick = rnd(), b = 0.75 + rnd() * 0.4, col = pick < 0.2 ? [118, 112, 62] : pick < 0.45 ? [196, 150, 78] : [214, 172, 96];
+    const gr = gg.createLinearGradient(0, 128, 0, ty); gr.addColorStop(0, `rgb(${col[0] * b * 0.45 | 0},${col[1] * b * 0.45 | 0},${col[2] * b * 0.4 | 0})`); gr.addColorStop(0.5, `rgb(${col[0] * b | 0},${col[1] * b | 0},${col[2] * b | 0})`); gr.addColorStop(1, `rgb(${Math.min(255, col[0] * b * 1.1) | 0},${Math.min(255, col[1] * b * 1.1) | 0},${col[2] * b | 0})`);
+    gg.fillStyle = gr; gg.beginPath(); gg.moveTo(bx - w, 128); gg.quadraticCurveTo((bx + tx) / 2 + bend - w * 0.5, (128 + ty) / 2, tx, ty); gg.quadraticCurveTo((bx + tx) / 2 + bend + w * 0.5, (128 + ty) / 2, bx + w, 128); gg.fill();
+  }
   const [rc, rg] = canvas2d(128, 128);
   for (let i = 0; i < 380; i++) { const x = 64 + (rnd() - 0.5) * 120 * Math.sqrt(rnd()), y = 70 + (rnd() - 0.5) * 100 * Math.sqrt(rnd()); if ((x - 64) ** 2 / 3600 + (y - 72) ** 2 / 2600 > 1) continue;
     rg.fillStyle = `hsl(${4 + rnd() * 26},${70 + rnd() * 20}%,${28 + rnd() * 22}%)`; rg.beginPath(); rg.ellipse(x, y, 3 + rnd() * 3, 2 + rnd() * 2, rnd() * 3, 0, 6.29); rg.fill(); }
   const tuft = (map, glow, count, near, far, size, side) => {
-    const g = cards([[new V3(0, 0, 0), new V3(1, 0, 0), new V3(0, 1, 0), 1, 1, new V3(0, 1, 0)], [new V3(0, 0, 0), new V3(0, 0, 1), new V3(0, 1, 0), 1, 1, new V3(0, 1, 0)]]);
+    const g = cards([0, 1.05, 2.1].map(r => [new V3(0, -0.06, 0), new V3(Math.cos(r), 0, Math.sin(r)), new V3(0, 1, 0), 1, 1, new V3(0, 1, 0)]));
     const im = new THREE.InstancedMesh(g, leafy(ctex(map), glow), count), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); let n = 0;
     for (let k = 0; k < count * 4 && n < count; k++) { const z = 90 - rnd() * 2000, dd = near + rnd() * (far - near), d = side === 0 ? (rnd() < 0.5 ? -dd : dd) : side * dd, x = roadX(z) + d, y = H(x, z);
-      if (y < WATER + 0.4) continue; const s = size * (0.6 + rnd() * 0.8);
+      if (y < WATER + 0.4) continue;
+      if (Math.hypot(H(x + 0.8, z) - H(x - 0.8, z), H(x, z + 0.8) - H(x, z - 0.8)) / 1.6 > 0.55) continue;     // nothing grows on the bare rock of the cutting
+      const s = size * (0.6 + rnd() * 0.8);
       im.setMatrixAt(n++, m4.compose(new V3(x, y - 0.05, z), q.setFromAxisAngle(new V3(0, 1, 0), rnd() * 6.28), new V3(s, s * (0.7 + rnd() * 0.5), s))); }
     im.count = n; im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
   };
   tuft(gc, 1.4, 26000, 5.4, 22, 0.75, 0);              // gold grass both sides
+  tuft(gc, 1.4, 16000, 4.5, 7.6, 0.95, 1);            // a strip of long grass along the foot of the bank
+  tuft(gc, 1.4, 9000, 5.6, 9, 0.9, -1);               // and between the guardrail and the water
+  tuft(rc, 1.6, 1800, 5.8, 8.5, 1.0, 1);              // a few red bushes in the ditch
   tuft(rc, 1.6, 5000, 8, 60, 1.3, 1);                  // red and orange shrubs on the mountainside
   const rockG = new THREE.IcosahedronGeometry(1, 2), rp = rockG.attributes.position;
   for (let i = 0; i < rp.count; i++) { const v = new V3().fromBufferAttribute(rp, i), k = 0.75 + 0.5 * vnoise(v.x * 2 + 5, v.z * 2 + v.y * 3); rp.setXYZ(i, v.x * k, v.y * k * 0.7, v.z * k); }
