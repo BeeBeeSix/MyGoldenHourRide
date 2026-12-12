@@ -457,11 +457,10 @@ const lens = new ShaderPass({
     void main(){
       vec2 uv = vUv, cc = uv - .5;
       // speed: the edges of the picture smear outwards a little, as the eye does on a fast descent
-      vec3 c = vec3(0.); float k = uSpeed * .006 * smoothstep(.15, .7, length(cc * vec2(1.6, 1.)));
-      for (int i = 0; i < 6; i++) c += texture2D(tDiffuse, uv - cc * k * float(i)).rgb; c /= 6.;
+      // (a very slight smear at the very edges, and a hint of colour fringing in the corners, both taken from the same samples so they agree)
+      vec3 c = vec3(0.); float k = uSpeed * .00035 * smoothstep(.3, .8, length(cc * vec2(1.6, 1.))), ab = uOn > .5 ? dot(cc, cc) * .0025 : 0.;
+      for (int i = 0; i < 6; i++) { vec2 q = uv - cc * k * float(i); c += vec3(texture2D(tDiffuse, q - cc * ab).r, texture2D(tDiffuse, q).g, texture2D(tDiffuse, q + cc * ab).b); } c /= 6.;
       if (uOn > .5) {
-        // chromatic fringing towards the corners
-        float ab = dot(cc, cc) * .006; c.r = mix(c.r, texture2D(tDiffuse, uv - cc * ab).r, .8); c.b = mix(c.b, texture2D(tDiffuse, uv + cc * ab).b, .8);
         // the anamorphic streak: everything very bright is smeared flat across the frame, in blue
         vec3 st = vec3(0.); float jt = h(uv * uRes + fract(uTime)); for (int i = -48; i <= 48; i++) { float o = (float(i) + jt - .5) / 48.; vec3 sm = texture2D(tDiffuse, vec2(uv.x + o * .62, uv.y)).rgb + texture2D(tDiffuse, vec2(uv.x + o * .62, uv.y + 1.5 / uRes.y)).rgb; st += max(sm * .5 - 3.2, 0.) * exp(-abs(o) * 3.2); }
         c += st / 48. * vec3(0.35, 0.55, 1.25) * .55 * uSunOn * smoothstep(.07, .0, abs(uv.y - uSunUV.y));
