@@ -28,4 +28,4 @@ cd dist
 [ -d .git ] || git init -q -b main
 git add -A
 git -c user.name="deploy" -c user.email="deploy@localhost" commit -q -m "${1:-Update}" --allow-empty
-sf publish . --remote -y -m "${1:-Update}" --wait
+sf publish . --remote --space spc_44aaf9a3c5b44926a7c03eb58a900e6e --message "${1:-Update}" --wait --no-open      # (Spacefast 0.17: -y and -m are gone)
