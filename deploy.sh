@@ -18,6 +18,7 @@ cp assets/*.jpg assets/leckhampton.js assets/leckhampton_osm.js dist/assets/
 mkdir -p dist/assets/sound && cp assets/sound/*.mp3 dist/assets/sound/      # world sounds and music
 cp remote/sf.jsonc remote/package.json remote/remote.html remote/remote-laptop.js dist/
 cp strava.html dist/                                                       # where Strava sends a rider back to after sign-in
+cp lakeside-world.js dist/                                                 # the world for Lakeside Pass (?theme=lakeside)
 cp remote/server/index.ts dist/server/
 # the ride, with the gear shifter's laptop script added just before </body>
 sed 's|</body>|<script src="remote-laptop.js"></script>\n</body>|' index.html > dist/index.html
