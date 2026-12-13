@@ -4627,52 +4627,60 @@ const birdStep = PORT || GAME ? null : (() => {
     for (const s of [-1, 1]) { const r0 = v(s * 0.02, 0.005, 0.08), r1 = v(s * 0.02, 0.005, -0.05), m0 = v(s * 0.2, 0, 0.06, 0.5), m1 = v(s * 0.2, 0, -0.07, 0.5), tip = v(s * 0.42, 0, -0.1, 1), tb = v(s * 0.34, 0, -0.13, 0.85);
       I.push(r0, m0, r1, r1, m0, m1, m0, tip, m1, m1, tip, tb); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('wing', new THREE.Float32BufferAttribute(W, 1)); g.setIndex(I); g.computeVertexNormals();
+  g.setAttribute('color', new THREE.Float32BufferAttribute(W.flatMap(w => w > 0.8 ? [0.12, 0.12, 0.13] : [1, 1, 1]), 3));          // dark wingtips, which only show on the pale gulls
   const flap = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); g.setAttribute('aFlap', flap);      // per bird: wing angle (sin of the beat), how hard it beats
-  const mat = new THREE.MeshLambertMaterial({ color: 0x24201d, side: THREE.DoubleSide });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   mat.onBeforeCompile = s => {
     s.vertexShader = 'attribute float wing; attribute vec2 aFlap;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float lift = pow(wing, 1.25) * aFlap.y * aFlap.x; transformed.y += lift * 0.36; transformed.x *= 1. - abs(lift) * 0.18; transformed.z -= wing * aFlap.y * (0.5 + 0.5 * aFlap.x) * 0.04;`);
   };
   const im = new THREE.InstancedMesh(g, mat, N); im.frustumCulled = false; im.castShadow = false; scene.add(im);
+  const DARK = new THREE.Color(0x24201d), GULL = new THREE.Color(0xe8e8e4); for (let i = 0; i < N; i++) im.setColorAt(i, DARK);
   const B = Array.from({ length: N }, () => ({ on: false, p: new V3(), v: new V3(), ph: Math.random() * 6.28, rate: 7, amp: 1, size: 1, kind: '' }));
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0), fwdV = new V3(), sc = new V3(), road = mkPose(), hid = new THREE.Matrix4().makeScale(0, 0, 0);
   // the flock: 12 birds that circle a centre which wanders over the country ahead of you
-  const flock = B.slice(0, 12), FL = { c: new V3(), dir: Math.random() * 6.28, t: 0, set: false };
-  flock.forEach((b, i) => Object.assign(b, { on: true, kind: 'flock', rate: 6 + Math.random() * 2.5, size: 1.3 + Math.random() * 0.3, r: 6 + Math.random() * 11, w: (0.25 + Math.random() * 0.25) * (i % 3 ? 1 : -1), a: Math.random() * 6.28, h: Math.random() * 6.28 }));
-  const geese = B.slice(12, 21), GS = { next: 25 + Math.random() * 30, t: -1, dir: new V3() };
-  const startle = B.slice(21, 30); let nextStartle = 12 + Math.random() * 15, time = 0;
+  const flock = B.slice(0, 12), FL = { c: new V3(), dir: Math.random() * 6.28, t: 0, set: false, on: false, next: 20 + Math.random() * 40, end: 0 };   // the flock only visits now and then
+  flock.forEach((b, i) => { if (COAST) im.setColorAt(i, GULL); });
+  flock.forEach((b, i) => Object.assign(b, { on: false, kind: 'flock', rate: COAST ? 2.3 + Math.random() * 0.5 : 3.6 + Math.random() * 1.2, size: COAST ? 1.7 + Math.random() * 0.3 : 1.3 + Math.random() * 0.3, r: 6 + Math.random() * 11, w: (COAST ? 0.1 + Math.random() * 0.08 : 0.15 + Math.random() * 0.12) * (i % 3 ? 1 : -1), a: Math.random() * 6.28, h: Math.random() * 6.28 }));
+  const geese = B.slice(12, 21), GS = { next: 150 + Math.random() * 150, t: -1, dir: new V3() };
+  const startle = B.slice(21, 30); let nextStartle = 30 + Math.random() * 40, time = 0;
   const rider = () => camera.position;
-  const placeFlock = () => { at(st.s + 70 + Math.random() * 30, road); FL.c.copy(road.p).addScaledVector(road.r, (Math.random() - 0.5) * 40); FL.c.y = rider().y + 10 + Math.random() * 5; FL.dir = Math.atan2(road.t.x, road.t.z) + (Math.random() - 0.5) * 2; FL.set = true; };
+  const placeFlock = () => { at(st.s + 140 + Math.random() * 40, road); FL.c.copy(road.p).addScaledVector(road.r, (Math.random() - 0.5) * 60); FL.c.y = rider().y + 18 + Math.random() * 6; FL.dir = Math.atan2(road.t.x, road.t.z) + (Math.random() - 0.5) * 2; FL.set = true; };
   st.birds = { B, FL, im, cam: camera };                     // for testing
   return (dt, asleep) => {
     time += dt;
-    if (!FL.set) placeFlock();
-    // the flock drifts, turning slowly, and comes back ahead of you if it falls far behind
+    // now and then the flock turns up ahead, keeps you company for a while, then climbs away; most of the time the sky is empty
+    if (!FL.on && time > FL.next && !asleep) { placeFlock(); FL.on = true; FL.end = time + 25 + Math.random() * 15; flock.forEach((b, i) => { b.on = i < 8; b.p.copy(FL.c); }); }
+    if (FL.on && time > FL.end + 14) { FL.on = false; FL.next = time + 180 + Math.random() * 180; flock.forEach(b => b.on = false); }
+    if (FL.on) {
     // the flock keeps loosely over the road ahead, wandering from side to side and lagging behind and catching up, so it is in view
-    at(st.s + 65 + Math.sin(time * 0.05) * 25, road); const tx = road.p.x + road.r.x * Math.sin(time * 0.09) * 22, tz = road.p.z + road.r.z * Math.sin(time * 0.09) * 22, ty = rider().y + 10 + Math.sin(time * 0.07) * 4;
+    at(st.s + 110 + Math.sin(time * 0.05) * 25, road); const tx = road.p.x + road.r.x * Math.sin(time * 0.09) * 30, tz = road.p.z + road.r.z * Math.sin(time * 0.09) * 30, ty = rider().y + (COAST ? 22 : 18) + Math.sin(time * 0.07) * 4;
     const k = Math.min(1, dt * 0.35); FL.c.x += (tx - FL.c.x) * k; FL.c.z += (tz - FL.c.z) * k; FL.c.y += (ty - FL.c.y) * k;
-    if (FL.c.distanceTo(rider()) > 260) placeFlock();
+    if (time > FL.end) { const up = time - FL.end; FL.c.y += (6 + up) * dt; FL.c.addScaledVector(road.t, 10 * dt); FL.c.addScaledVector(road.r, Math.sin(FL.dir) * 8 * dt); }   // and off they go, up and away
+    else if (FL.c.distanceTo(rider()) > 260) placeFlock();
     for (const b of flock) {
-      b.a += b.w * dt; const x = Math.cos(b.a) * b.r, z = Math.sin(b.a) * b.r, y = Math.sin(time * 0.6 + b.h) * 4;
+      b.a += b.w * dt; const x = Math.cos(b.a) * b.r, z = Math.sin(b.a) * b.r, y = Math.sin(time * 0.35 + b.h) * 3;
       const np = new V3(FL.c.x + x, FL.c.y + y, FL.c.z + z); b.v.subVectors(np, b.p).divideScalar(Math.max(dt, 1e-3)); if (b.v.length() > 40) b.v.setLength(12); b.p.copy(np);
-      b.amp = Math.sin(time * 0.35 + b.h * 3) > -0.2 ? 1 : 0.12;                               // a run of beats, then a glide
+      b.amp = Math.sin(time * (COAST ? 0.22 : 0.35) + b.h * 3) > (COAST ? 0.45 : -0.2) ? 1 : 0.12;      // a run of beats, then a glide (gulls glide most of the time)
+      if (time > FL.end) b.amp = 1;
+    }
     }
     // geese: a V of nine crossing the sky well off the road, every couple of minutes
-    if (GS.t < 0 && time > GS.next) {
+    if (GS.t < 0 && time > GS.next && !COAST) {                // (no geese on the coast: the gulls have the sky)
       at(st.s + 170, road); const side = Math.random() < 0.5 ? -1 : 1, start = road.p.clone().addScaledVector(road.r, side * 200); start.y = rider().y + 30 + Math.random() * 10;
       GS.dir.copy(road.r).multiplyScalar(-side).addScaledVector(road.t, (Math.random() - 0.5) * 0.8).setY(0).normalize(); GS.t = 0;
       const sideV = new V3(GS.dir.z, 0, -GS.dir.x);
-      geese.forEach((b, i) => { const k = Math.ceil(i / 2), s = i ? (i % 2 ? 1 : -1) : 0; b.on = true; b.kind = 'goose'; b.size = 2.4; b.rate = 3.1 + Math.random() * 0.3; b.amp = 1;
+      geese.forEach((b, i) => { const k = Math.ceil(i / 2), s = i ? (i % 2 ? 1 : -1) : 0; b.on = true; b.kind = 'goose'; b.size = 2.4; b.rate = 2.4 + Math.random() * 0.3; b.amp = 1;
         b.p.copy(start).addScaledVector(GS.dir, -k * 3.2).addScaledVector(sideV, s * k * 2.6); b.p.y += k * 0.3; b.v.copy(GS.dir).multiplyScalar(14); });
     }
     if (GS.t >= 0) { GS.t += dt; for (const b of geese) { b.p.addScaledVector(b.v, dt); b.p.y += Math.sin(time * 0.5 + b.ph) * 0.05 * dt; }
-      if (GS.t > 50) { GS.t = -1; GS.next = time + 70 + Math.random() * 80; geese.forEach(b => b.on = false); } }
+      if (GS.t > 50) { GS.t = -1; GS.next = time + 300 + Math.random() * 240; geese.forEach(b => b.on = false); } }
     // a few small birds flush from the verge just ahead and fly up and away from the road
     if (time > nextStartle && !asleep && st.v > 2) {
-      nextStartle = time + 18 + Math.random() * 30; at(st.s + 30 + Math.random() * 15, road); const side = Math.random() < 0.5 ? -1 : 1, n = 2 + Math.floor(Math.random() * 3);
-      startle.forEach((b, i) => { if (i >= n) { b.on = false; return; } b.on = true; b.kind = 'startle'; b.size = 0.55; b.rate = 11 + Math.random() * 3; b.amp = 1; b.age = 0;
-        b.p.copy(road.p).addScaledVector(road.r, side * (6 + Math.random() * 3)).addScaledVector(road.t, (Math.random() - 0.5) * 4); b.p.y += 0.4 + Math.random() * 0.4;
-        b.v.copy(road.r).multiplyScalar(side * (4 + Math.random() * 3)).addScaledVector(road.t, 3 + Math.random() * 4); b.v.y = 3 + Math.random() * 2; });
+      nextStartle = time + 90 + Math.random() * 90; at(st.s + 30 + Math.random() * 15, road); const side = Math.random() < 0.5 ? -1 : 1, n = 1 + Math.floor(Math.random() * 2);
+      startle.forEach((b, i) => { if (i >= n) { b.on = false; return; } b.on = true; b.kind = 'startle'; b.size = 0.55; b.rate = 7.5 + Math.random() * 1.5; b.amp = 1; b.age = 0;
+        b.p.copy(road.p).addScaledVector(road.r, side * (9 + Math.random() * 5)).addScaledVector(road.t, (Math.random() - 0.5) * 4); b.p.y += 0.4 + Math.random() * 0.4;
+        b.v.copy(road.r).multiplyScalar(side * (3 + Math.random() * 2)).addScaledVector(road.t, 2 + Math.random() * 3); b.v.y = 2 + Math.random() * 1.5; });
     }
     for (const b of startle) if (b.on) { b.age += dt; b.v.y += 1.2 * dt; b.p.addScaledVector(b.v, dt); if (b.age > 7) b.on = false; }
     // draw them all: each faces where it is going, banks into its turn, and beats its wings
@@ -4686,7 +4694,7 @@ const birdStep = PORT || GAME ? null : (() => {
       if (b.kind === 'flock') q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), -Math.sign(b.w) * 0.45));
       im.setMatrixAt(i, m4.compose(b.p, q, sc.setScalar(b.size)));
     });
-    im.instanceMatrix.needsUpdate = true; flap.needsUpdate = true;
+    im.instanceMatrix.needsUpdate = true; flap.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
   };
 })();
 if (birdStep) st.birds.step = birdStep;
