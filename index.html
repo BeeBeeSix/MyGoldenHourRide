@@ -4339,37 +4339,160 @@ const pose = mkPose(), ahead = mkPose(), probe = mkPose(), look = new V3(), sunN
    The pacer is kept as a gap in metres from you (plus = up the road), so skipping along the course carries them with you.
    Their speed comes from the same sum as yours: power against gravity, rolling resistance and air drag for the same weight. */
 const pacer = { on: false, watts: 180, pw: 180, v: 6, gap: 0, wait: true, secs: 0, crank: 0, pose: mkPose(), rig: new THREE.Group(), legs: [] };
-// A rider on a bike, built from tubes. The pacer is solid with an amber jersey; the ghost is the same rider, see-through.
+// A rider on a road bike, built from code: smooth lofted limbs and body, a proper frame, spoked wheels, drop bars, a saddle.
+// The legs follow the pedals (two-bone reach from hip to ankle, knees forward), the arms reach the hoods, the wheels turn.
+// The pacer is solid with an amber jersey; the ghost is the same rider, see-through.
 function buildRider(who, ghost) {
-  const mat = (c, r = 0.8) => ghost
-    ? new THREE.MeshStandardMaterial({ color: 0xcfe6ff, emissive: 0x3f7fd0, emissiveIntensity: 0.9, roughness: 0.5, transparent: true, opacity: 0.62, depthWrite: false })
-    : new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const dark = mat(0x16181b, 0.6), jersey = mat(0xffb347), skin = mat(0xc08a68), helmet = mat(0xf2f0ea, 0.5);
-  const Y = new V3(0, 1, 0), d = new V3(), stick = (m, a, b) => {            // lay a unit-high cylinder from a to b
-    d.subVectors(b, a); const len = d.length();
-    m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, len, 1); m.quaternion.setFromUnitVectors(Y, d.divideScalar(len)); return m;
+  const V = (x, y, z) => new V3(x, y, z);
+  const ghostMat = new THREE.MeshStandardMaterial({ color: 0xcfe6ff, emissive: 0x3f7fd0, emissiveIntensity: 0.9, roughness: 0.5, transparent: true, opacity: 0.55, depthWrite: false });
+  const mat = (c, r = 0.7, m = 0) => ghost ? ghostMat : new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const body = ghost ? ghostMat : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+  const frameM = mat(0x23303d, 0.35, 0.55), blackM = mat(0x121315, 0.55), alloyM = mat(0x9a9ea3, 0.35, 0.8), tyreM = mat(0x1b1b1c, 0.9), tapeM = mat(0x16171a, 0.8), shoeM = mat(0xf0efea, 0.45);
+  const C = { jersey: [1.0, 0.62, 0.18], panel: [0.12, 0.13, 0.15], shorts: [0.07, 0.07, 0.08], skin: [0.75, 0.52, 0.4], sock: [0.94, 0.94, 0.92], glove: [0.1, 0.1, 0.11] };
+  const add = (m, parent = who.rig) => { parent.add(m); return m; };
+  const mesh = (g, m, parent) => add(new THREE.Mesh(g, m), parent);
+
+  // a body part from rings: each ring a centre, half-width (across) and half-depth (front to back), and a colour
+  function loft(rings, seg = 16) {
+    const P = [], Cc = [], I = [];
+    for (const r of rings) for (let k = 0; k <= seg; k++) {
+      const a = k / seg * Math.PI * 2, c = r.c;
+      P.push(c.x + r.x.x * Math.cos(a) * r.w + r.z.x * Math.sin(a) * r.d, c.y + r.x.y * Math.cos(a) * r.w + r.z.y * Math.sin(a) * r.d, c.z + r.x.z * Math.cos(a) * r.w + r.z.z * Math.sin(a) * r.d);
+      Cc.push(...(typeof r.col === 'function' ? r.col(a) : r.col));
+    }
+    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < seg; k++) { const a = i * (seg + 1) + k, b = a + seg + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+    for (const [ri, flip] of [[0, true], [rings.length - 1, false]]) {        // close each end with a gentle dome
+      const r = rings[ri], nb = rings[ri === 0 ? 1 : ri - 1], out = r.c.clone().sub(nb.c).normalize().multiplyScalar(Math.min(r.w, r.d) * 0.6), ci = P.length / 3;
+      P.push(r.c.x + out.x, r.c.y + out.y, r.c.z + out.z); Cc.push(...(typeof r.col === 'function' ? r.col(0) : r.col));
+      for (let k = 0; k < seg; k++) { const a = ri * (seg + 1) + k; flip ? I.push(ci, a + 1, a) : I.push(ci, a, a + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+  }
+  // a limb built hanging down its own -y axis, from 0 to -L; prof is [t, half-width, half-depth, colour, forward offset]
+  // (the profile is smoothed through many rings, so muscles swell and taper instead of meeting in hard cones; colours change at clean hems)
+  const limb = (L, prof) => { const rs = [], n = 18, sm = x => x * x * (3 - 2 * x);
+    for (let k = 0; k <= n; k++) { const t = k / n; let j = 0; while (j < prof.length - 2 && prof[j + 1][0] <= t) j++;
+      const A = prof[j], B = prof[j + 1], f = sm(Math.min(1, Math.max(0, (t - A[0]) / (B[0] - A[0])))), col = t >= B[0] - 1e-6 ? B[3] : A[3];
+      rs.push({ c: V(0, -t * L, (A[4] || 0) + ((B[4] || 0) - (A[4] || 0)) * f), x: V(1, 0, 0), z: V(0, 0, 1), w: A[1] + (B[1] - A[1]) * f, d: A[2] + (B[2] - A[2]) * f, col }); }
+    return loft(rs, 18); };
+  const ball = (r, col) => { const g = new THREE.SphereGeometry(r, 18, 12); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(col).flat(), 3)); return g; };
+  const lerpC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+  /* ---------- the bike (rig space: +z forward, y up, wheels on the ground at y = 0) ---------- */
+  const BB = V(0, 0.27, 0), RA = V(0, 0.335, -0.405), FA = V(0, 0.335, 0.585), ST = V(0, 0.79, -0.165), HT = V(0, 0.835, 0.435), HB = V(0, 0.69, 0.475);
+  const tube = (a, b, r0, r1, m, seg = 10) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r1, r0, d.length(), seg, 1).translate(0, d.length() / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); g.translate(a.x, a.y, a.z); return mesh(g, m); };
+  tube(BB, HB, 0.024, 0.021, frameM); tube(ST, HT, 0.017, 0.018, frameM); tube(BB, ST.clone().add(V(0, 0.04, -0.012)), 0.018, 0.016, frameM);   // down tube, top tube, seat tube
+  tube(HB.clone().add(V(0, -0.02, 0.006)), HT.clone().add(V(0, 0.03, -0.009)), 0.023, 0.021, frameM);                                              // head tube
+  for (const x of [-0.055, 0.055]) { tube(BB.clone().add(V(x * 0.4, 0, -0.02)), RA.clone().add(V(x, 0, 0)), 0.012, 0.009, frameM); tube(ST.clone().add(V(x * 0.3, -0.02, 0)), RA.clone().add(V(x, 0, 0.01)), 0.009, 0.007, frameM); }
+  for (const x of [-0.05, 0.05]) { const c = new THREE.CatmullRomCurve3([HB.clone().add(V(x * 0.6, 0, 0)), HB.clone().lerp(FA, 0.5).add(V(x * 0.95, 0, 0.012)), FA.clone().add(V(x, 0, 0.01))]);
+    mesh(new THREE.TubeGeometry(c, 12, 0.011, 8), frameM); }                                                                                       // a fork with a little rake
+  tube(BB.clone().add(V(-0.045, 0, 0)), BB.clone().add(V(0.045, 0, 0)), 0.024, 0.024, blackM, 14);                                            // bottom bracket shell
+  // seat post and saddle
+  const SAD = V(0, 0.975, -0.2);
+  tube(ST, SAD.clone().add(V(0, -0.03, 0.012)), 0.0135, 0.0135, blackM);
+  { const s = new THREE.Shape(); s.moveTo(0, 0.145); s.bezierCurveTo(0.02, 0.14, 0.022, 0.05, 0.03, -0.02); s.bezierCurveTo(0.07, -0.06, 0.075, -0.12, 0.06, -0.13); s.lineTo(-0.06, -0.13);
+    s.bezierCurveTo(-0.075, -0.12, -0.07, -0.06, -0.03, -0.02); s.bezierCurveTo(-0.022, 0.05, -0.02, 0.14, 0, 0.145);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.008, bevelSegments: 3, curveSegments: 10 }).rotateX(-Math.PI / 2);
+    const m = mesh(g, blackM); m.position.copy(SAD).add(V(0, -0.012, -0.005)); }
+  // stem, drop bars with tape, hoods
+  const BAR = V(0, 0.87, 0.535);
+  tube(HT.clone().add(V(0, 0.02, -0.005)), BAR, 0.016, 0.015, blackM);
+  for (const sx of [-1, 1]) {
+    const c = new THREE.CatmullRomCurve3([V(0, 0.87, 0.535), V(sx * 0.1, 0.87, 0.535), V(sx * 0.19, 0.87, 0.55), V(sx * 0.205, 0.865, 0.6), V(sx * 0.205, 0.835, 0.64), V(sx * 0.205, 0.775, 0.625), V(sx * 0.205, 0.755, 0.565), V(sx * 0.205, 0.76, 0.52)]);
+    mesh(new THREE.TubeGeometry(c, 40, 0.0125, 8), tapeM);
+    const hood = mesh(new THREE.CapsuleGeometry(0.016, 0.05, 4, 8), blackM); hood.position.set(sx * 0.205, 0.885, 0.62); hood.rotation.x = 1.15;
+    const lever = mesh(new THREE.BoxGeometry(0.012, 0.09, 0.02), blackM); lever.position.set(sx * 0.205, 0.83, 0.655); lever.rotation.x = 0.2;
+  }
+  // a bottle on the down tube
+  { const d = HB.clone().sub(BB).normalize(), n = V(0, d.z, -d.y), c = BB.clone().lerp(HB, 0.45).addScaledVector(n, 0.045);
+    const b = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 14), mat(0xe8e4da, 0.5)); b.position.copy(c); b.quaternion.setFromUnitVectors(V(0, 1, 0), d); }
+  // wheels: deep rims, tyres, 20 spokes, hubs. Each turns on its own.
+  const wheel = at => {
+    const g = new THREE.Group(); g.position.copy(at); who.rig.add(g);
+    const rim = new THREE.LatheGeometry([new THREE.Vector2(0.272, -0.009), new THREE.Vector2(0.31, -0.012), new THREE.Vector2(0.31, 0.012), new THREE.Vector2(0.272, 0.009), new THREE.Vector2(0.272, -0.009)], 48).rotateZ(Math.PI / 2);
+    mesh(rim, blackM, g); mesh(new THREE.TorusGeometry(0.3225, 0.0125, 8, 64).rotateY(Math.PI / 2), tyreM, g);
+    const sp = []; for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2, side = k % 2 ? 0.022 : -0.022, A = V(side, Math.cos(a) * 0.022, Math.sin(a) * 0.022), B = V(0, Math.cos(a + 0.12) * 0.272, Math.sin(a + 0.12) * 0.272), d = B.clone().sub(A);
+      sp.push(new THREE.CylinderGeometry(0.0013, 0.0013, d.length(), 4, 1).translate(0, d.length() / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(A.x, A.y, A.z)); }
+    mesh(mergeGeometries(sp), alloyM, g); mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 12).rotateZ(Math.PI / 2), alloyM, g);
+    return g;
   };
-  const tube = (a, b, r, m) => { const t = stick(new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 8), m), new V3(...a), new V3(...b)); who.rig.add(t); return t; };
-  for (const z of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.03, 8, 22), dark); w.rotation.y = Math.PI / 2; w.position.set(0, 0.34, z); who.rig.add(w); }
-  const bb = [0, 0.3, -0.05], seat = [0, 0.95, -0.25], head = [0, 0.92, 0.38];
-  for (const [a, b] of [[bb, seat], [seat, head], [bb, head], [bb, [0, 0.34, -0.5]], [seat, [0, 0.34, -0.5]], [head, [0, 0.34, 0.5]]]) tube(a, b, 0.018, dark);
-  tube([-0.2, 0.98, 0.42], [0.2, 0.98, 0.42], 0.016, dark);                                     // handlebars
-  tube([0, 1.0, -0.22], [0, 1.27, 0.24], 0.15, jersey);                                         // back, bent over the bars
-  for (const x of [-0.17, 0.17]) tube([x, 1.26, 0.22], [x, 0.99, 0.42], 0.045, jersey);         // arms
-  const h = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), helmet); h.position.set(0, 1.42, 0.36); who.rig.add(h);
-  for (const x of [-0.1, 0.1]) who.legs.push({ x, thigh: tube([x, 1, -0.2], [x, 0.6, 0.1], 0.065, dark), shin: tube([x, 0.6, 0.1], [x, 0.3, 0], 0.045, skin) });
-  who.rig.traverse(o => { if (o.isMesh) { o.castShadow = !ghost; o.frustumCulled = false; } });   // a ghost casts no shadow
-  who.rig.visible = false; scene.add(who.rig);
-  const hip = new V3(), knee = new V3(), foot = new V3();
-  who.pedal = () => {                                      // each foot goes round the crank; the knee sits where thigh and shin can both reach
-    who.legs.forEach((leg, i) => {
-      const a = who.crank + i * Math.PI;
-      hip.set(leg.x, 1, -0.2); foot.set(leg.x, 0.3 + 0.17 * Math.cos(a), -0.05 + 0.17 * Math.sin(a));
-      const reach = Math.min(0.86, hip.distanceTo(foot)), up = Math.sqrt(Math.max(0, 0.44 * 0.44 - reach * reach / 4));
-      knee.lerpVectors(hip, foot, 0.5); knee.z += up * 0.9; knee.y += up * 0.3;
-      stick(leg.thigh, hip, knee); stick(leg.shin, knee, foot);
+  who.wheels = [wheel(RA), wheel(FA)];
+  { const cs = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 18).rotateZ(Math.PI / 2), alloyM); cs.position.copy(RA).add(V(0.045, 0, 0)); }               // the cassette
+  { const dr = mesh(new THREE.BoxGeometry(0.02, 0.07, 0.04), blackM); dr.position.copy(RA).add(V(0.055, -0.07, 0.01)); }                                   // rear mech
+  for (const [a, b] of [[V(0.05, 0.37, 0), V(0.05, 0.385, -0.405)], [V(0.05, 0.17, 0), V(0.05, 0.27, -0.42)]]) tube(a, b, 0.004, 0.004, blackM, 5);    // the chain
+  // the cranks turn as one: chainring, two arms, two pedals
+  who.cranks = new THREE.Group(); who.cranks.position.copy(BB); who.rig.add(who.cranks);
+  mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.006, 40).rotateZ(Math.PI / 2), alloyM, who.cranks).position.x = 0.058;
+  const CR = 0.1725;
+  for (const [sx, dir] of [[1, 1], [-1, -1]]) {
+    const arm = mesh(new THREE.BoxGeometry(0.014, CR, 0.03), blackM, who.cranks); arm.position.set(sx * 0.07, dir * CR / 2, 0);
+    const ped = mesh(new THREE.BoxGeometry(0.075, 0.014, 0.07), blackM, who.cranks); ped.position.set(sx * 0.105, dir * CR, 0);
+  }
+
+  /* ---------- the rider ---------- */
+  // the body: pelvis on the saddle, back bent towards the bars, shoulders wide, jersey with dark side panels
+  const spine = new THREE.CatmullRomCurve3([V(0, 0.99, -0.215), V(0, 1.12, -0.11), V(0, 1.235, 0.03), V(0, 1.3, 0.165), V(0, 1.325, 0.23)]);
+  const torsoProf = [[0, 0.15, 0.1], [0.12, 0.152, 0.104], [0.3, 0.138, 0.1], [0.5, 0.152, 0.11], [0.68, 0.172, 0.112], [0.8, 0.168, 0.1], [0.9, 0.12, 0.08], [0.97, 0.07, 0.06], [1, 0.055, 0.055]];
+  const panel = a => Math.abs(Math.cos(a)) > 0.82 ? C.panel : C.jersey;                  // dark panels down each side
+  const rings = [];
+  for (let k = 0; k <= 30; k++) { const u = k / 30, c = spine.getPointAt(u), t = spine.getTangentAt(u), x = V(1, 0, 0), z = x.clone().cross(t).normalize();
+    let j = 0; while (j < torsoProf.length - 2 && torsoProf[j + 1][0] < u) j++; const [u0, w0, d0] = torsoProf[j], [u1, w1, d1] = torsoProf[j + 1], f = (u - u0) / (u1 - u0);
+    const sf = f * f * (3 - 2 * f); rings.push({ c, x, z, w: w0 + (w1 - w0) * sf, d: d0 + (d1 - d0) * sf, col: u < 0.16 ? C.shorts : u > 0.95 ? C.skin : panel }); }
+  mesh(loft(rings, 24), body);
+  for (const sx of [-1, 1]) mesh(ball(0.054, C.jersey), body).position.set(sx * 0.16, 1.28, 0.16);       // round shoulders
+  for (const sx of [-1, 1]) mesh(ball(0.078, C.shorts), body).position.set(sx * 0.072, 0.98, -0.19);       // hips
+  // head: neck, face, a helmet with vents, dark glasses
+  const NECK0 = V(0, 1.33, 0.235), HEAD = V(0, 1.425, 0.335);
+  mesh(loft([{ c: NECK0, x: V(1, 0, 0), z: V(0, -0.6, 0.8), w: 0.05, d: 0.05, col: C.skin }, { c: NECK0.clone().lerp(HEAD, 0.7), x: V(1, 0, 0), z: V(0, -0.6, 0.8), w: 0.047, d: 0.05, col: C.skin }], 12), body);
+  const head = new THREE.Group(); head.position.copy(HEAD); head.rotation.x = -0.35; who.rig.add(head);
+  mesh(new THREE.SphereGeometry(1, 20, 14).scale(0.082, 0.1, 0.098), mat(0xc08a68, 0.6), head);
+  { const g = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(0.112, 0.1, 0.15).translate(0, 0.03, -0.012), p = g.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), vent = y > 0.06 && Math.abs(Math.sin(x * 70)) > 0.75; col.push(...(vent ? [0.05, 0.05, 0.06] : ghost ? [1, 1, 1] : [0.95, 0.94, 0.9])); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); mesh(g, ghost ? ghostMat : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), head); }
+  { const gl = mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.035, 20, 1, true, -1.1, 2.2), mat(0x0a0b0c, 0.15, 0.6), head); gl.position.set(0, 0.0, 0.012); }
+  // arms reach from the shoulders to the hoods; legs from the hips to the pedals
+  const segs = (prof1, prof2, L1, L2) => [mesh(limb(L1, prof1), body), mesh(limb(L2, prof2), body)].map(m => { m.matrixAutoUpdate = false; return m; });
+  const joint = (r, col) => mesh(ball(r, col), body);
+  const UA = 0.29, FA2 = 0.27, TH = 0.43, SH = 0.42;
+  who.arms = [-1, 1].map(sx => ({ sx, sh: V(sx * 0.175, 1.295, 0.17), wr: V(sx * 0.2, 0.905, 0.6),
+    m: segs([[0, 0.052, 0.05, C.jersey], [0.45, 0.046, 0.044, C.jersey], [0.55, 0.04, 0.04, C.skin], [1, 0.036, 0.034, C.skin]],
+            [[0, 0.037, 0.035, C.skin], [0.3, 0.04, 0.036, C.skin], [0.8, 0.028, 0.024, C.skin], [0.86, 0.03, 0.026, C.glove], [1, 0.036, 0.022, C.glove]], UA, FA2), el: joint(0.031, C.skin) }));
+  who.legs = [-1, 1].map(sx => ({ sx, hip: V(sx * 0.085, 0.975, -0.19),
+    m: segs([[0, 0.085, 0.09, C.shorts], [0.35, 0.08, 0.085, C.shorts], [0.7, 0.064, 0.066, C.shorts], [0.76, 0.06, 0.06, C.skin], [1, 0.05, 0.05, C.skin]],
+            [[0, 0.048, 0.048, C.skin], [0.22, 0.053, 0.06, C.skin, -0.012], [0.5, 0.042, 0.045, C.skin, -0.006], [0.76, 0.032, 0.032, C.skin], [0.8, 0.034, 0.034, C.sock], [1, 0.032, 0.034, C.sock]], TH, SH),
+    kn: joint(0.043, C.skin), shoe: (() => { const g = new THREE.CapsuleGeometry(0.038, 0.17, 4, 10).rotateX(Math.PI / 2).scale(0.9, 0.62, 1).translate(0, -0.02, 0.055); return mesh(g, shoeM); })() }));
+  who.legs.forEach(l => l.shoe.matrixAutoUpdate = false);
+
+  // two-bone reach: where the middle joint sits so both parts are their own length, bending towards the pole
+  const ik = (A, B, l1, l2, pole, out) => {
+    const d = B.clone().sub(A), len = Math.min(d.length(), l1 + l2 - 1e-4); d.normalize();
+    const a = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
+    return out.copy(A).addScaledVector(d, a).addScaledVector(p, h);
+  };
+  const mx = new THREE.Matrix4(), xa = V(0, 0, 0), ya = V(0, 0, 0), za = V(0, 0, 0);
+  const place = (m, a, b, side) => {                         // the part hangs from a, pointing at b, its across-axis kept near side
+    ya.copy(a).sub(b).normalize(); xa.copy(side).addScaledVector(ya, -side.dot(ya)).normalize(); za.crossVectors(xa, ya);
+    m.matrix.makeBasis(xa, ya, za).setPosition(a); m.matrixWorldNeedsUpdate = true;
+  };
+  const knee = V(0, 0, 0), elbow = V(0, 0, 0), ped = V(0, 0, 0), ank = V(0, 0, 0), X = V(1, 0, 0);
+  for (const a of who.arms) { ik(a.sh, a.wr, UA, FA2, V(a.sx * 0.8, -0.7, -0.3), elbow); place(a.m[0], a.sh, elbow, X); place(a.m[1], elbow, a.wr, X); a.el.position.copy(elbow); }
+  who.crank = who.crank || 0;
+  who.pedal = () => {                                        // each foot goes round with its pedal; the knee sits where thigh and shin both reach
+    who.cranks.rotation.x = who.crank;
+    who.legs.forEach((l, i) => {
+      const a = who.crank + (l.sx > 0 ? 0 : Math.PI);
+      ped.set(l.sx * 0.105, BB.y + CR * Math.cos(a), BB.z + CR * Math.sin(a));
+      const toe = -0.12 + 0.22 * Math.sin(a - 0.6);                                      // the heel drops on the way down and lifts at the bottom
+      ank.copy(ped).add(V(0, 0.06 * Math.cos(toe) + 0.012, -0.06 * Math.cos(toe) - 0.018 + 0.03 * Math.sin(toe)));
+      ik(l.hip, ank, TH, SH, V(l.sx * 0.12, 0.1, 1), knee);
+      place(l.m[0], l.hip, knee, X); place(l.m[1], knee, ank, X); l.kn.position.copy(knee);
+      l.shoe.matrix.makeRotationX(-toe).setPosition(ank.x, ank.y - 0.03, ank.z); l.shoe.matrixWorldNeedsUpdate = true;
     });
   };
+  who.roll = (dt, v) => { for (const w of who.wheels) w.rotation.x += v * dt / 0.335; };
+  who.rig.traverse(o => { if (o.isMesh) { o.castShadow = !ghost; o.frustumCulled = false; } });   // a ghost casts no shadow
+  who.rig.visible = false; scene.add(who.rig);
   who.pedal();
 }
 buildRider(pacer, false);
@@ -4413,7 +4536,7 @@ function stepPacer(dt) {
     pacer.v = Math.max(0.5, v + force / MASS * dt);
     pacer.gap += (pacer.v - st.v) * dt;
     pacer.secs = pacer.gap > 0 ? pacer.gap / Math.max(st.v, 1.5) : pacer.gap / Math.max(pacer.v, 1.5);
-    pacer.crank += dt * Math.PI * 2 * 85 / 60; pacer.pedal();
+    pacer.crank += dt * Math.PI * 2 * 85 / 60; pacer.pedal(); pacer.roll(dt, pacer.v);
   }
   at(st.s + pacer.gap, pp);
   pacer.rig.position.copy(pp.p).addScaledVector(pp.r, LANE + 0.9);   // a little nearer the middle of the road than you, so you can ride past
@@ -4486,7 +4609,7 @@ function stepGhost(dt) {
   const gd = d[i] + (d[i + 1] - d[i]) * (n - i) - d[0], gv = d[i + 1] - d[i];
   ghost.gap = gd - (st.dist - ghost.d0);
   ghost.secs = ghost.gap > 0 ? ghost.gap / Math.max(st.v, 1.5) : ghost.gap / Math.max(gv, 1.5);
-  if (!st.stopped && gv > 0.3) { ghost.crank += dt * Math.PI * 2 * 85 / 60; ghost.pedal(); }
+  if (!st.stopped && gv > 0.3) { ghost.crank += dt * Math.PI * 2 * 85 / 60; ghost.pedal(); ghost.roll(dt, gv); }
   const pp = at(st.s + ghost.gap, ghost.pose);
   ghost.rig.position.copy(pp.p).addScaledVector(pp.r, LANE + (pacer.on ? 1.6 : 0.9));   // the pacer's line, or beside it when both ride
   tagAt.copy(ghost.rig.position).add(pp.t); ghost.rig.lookAt(tagAt);
