@@ -4614,6 +4614,82 @@ function stepGhost(dt) {
   ghost.rig.position.copy(pp.p).addScaledVector(pp.r, LANE + (pacer.on ? 1.6 : 0.9));   // the pacer's line, or beside it when both ride
   tagAt.copy(ghost.rig.position).add(pp.t); ghost.rig.lookAt(tagAt);
 }
+/* ---------- birds: a small flock wheeling over the road ahead, now and then a skein of geese crossing the sky far off,
+   and a few small birds startled up from the verge as you come past. Dark shapes with wings that beat and glide. They go to
+   roost after dark on Lakeside Pass, and stay away from Night Shift and the Christmas game. ---------- */
+const birdStep = PORT || GAME ? null : (() => {
+  const N = 30, wingU = { value: 0 };
+  // one bird, facing +z: a slim body, a tail, and two long wings swept back, each made of an inner and an outer part
+  const P = [], W = [], I = [], v = (x, y, z, w = 0) => { P.push(x, y, z); W.push(w); return P.length / 3 - 1; };
+  { const n = v(0, 0, 0.19), t = v(0, 0, -0.17), l = v(-0.035, 0, 0.02), r = v(0.035, 0, 0.02), u = v(0, 0.03, 0.03), d = v(0, -0.028, 0.02);
+    I.push(n, l, u, n, u, r, n, d, l, n, r, d, t, u, l, t, r, u, t, l, d, t, d, r);
+    const a = v(-0.07, 0, -0.14), b = v(0.07, 0, -0.27), c = v(-0.07, 0, -0.27); I.push(t, a, c, t, c, b, t, b, v(0.07, 0, -0.14));
+    for (const s of [-1, 1]) { const r0 = v(s * 0.02, 0.005, 0.08), r1 = v(s * 0.02, 0.005, -0.05), m0 = v(s * 0.2, 0, 0.06, 0.5), m1 = v(s * 0.2, 0, -0.07, 0.5), tip = v(s * 0.42, 0, -0.1, 1), tb = v(s * 0.34, 0, -0.13, 0.85);
+      I.push(r0, m0, r1, r1, m0, m1, m0, tip, m1, m1, tip, tb); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('wing', new THREE.Float32BufferAttribute(W, 1)); g.setIndex(I); g.computeVertexNormals();
+  const flap = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); g.setAttribute('aFlap', flap);      // per bird: wing angle (sin of the beat), how hard it beats
+  const mat = new THREE.MeshLambertMaterial({ color: 0x24201d, side: THREE.DoubleSide });
+  mat.onBeforeCompile = s => {
+    s.vertexShader = 'attribute float wing; attribute vec2 aFlap;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float lift = pow(wing, 1.25) * aFlap.y * aFlap.x; transformed.y += lift * 0.36; transformed.x *= 1. - abs(lift) * 0.18; transformed.z -= wing * aFlap.y * (0.5 + 0.5 * aFlap.x) * 0.04;`);
+  };
+  const im = new THREE.InstancedMesh(g, mat, N); im.frustumCulled = false; im.castShadow = false; scene.add(im);
+  const B = Array.from({ length: N }, () => ({ on: false, p: new V3(), v: new V3(), ph: Math.random() * 6.28, rate: 7, amp: 1, size: 1, kind: '' }));
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0), fwdV = new V3(), sc = new V3(), road = mkPose(), hid = new THREE.Matrix4().makeScale(0, 0, 0);
+  // the flock: 12 birds that circle a centre which wanders over the country ahead of you
+  const flock = B.slice(0, 12), FL = { c: new V3(), dir: Math.random() * 6.28, t: 0, set: false };
+  flock.forEach((b, i) => Object.assign(b, { on: true, kind: 'flock', rate: 6 + Math.random() * 2.5, size: 1.3 + Math.random() * 0.3, r: 6 + Math.random() * 11, w: (0.25 + Math.random() * 0.25) * (i % 3 ? 1 : -1), a: Math.random() * 6.28, h: Math.random() * 6.28 }));
+  const geese = B.slice(12, 21), GS = { next: 25 + Math.random() * 30, t: -1, dir: new V3() };
+  const startle = B.slice(21, 30); let nextStartle = 12 + Math.random() * 15, time = 0;
+  const rider = () => camera.position;
+  const placeFlock = () => { at(st.s + 70 + Math.random() * 30, road); FL.c.copy(road.p).addScaledVector(road.r, (Math.random() - 0.5) * 40); FL.c.y = rider().y + 10 + Math.random() * 5; FL.dir = Math.atan2(road.t.x, road.t.z) + (Math.random() - 0.5) * 2; FL.set = true; };
+  st.birds = { B, FL, im, cam: camera };                     // for testing
+  return (dt, asleep) => {
+    time += dt;
+    if (!FL.set) placeFlock();
+    // the flock drifts, turning slowly, and comes back ahead of you if it falls far behind
+    // the flock keeps loosely over the road ahead, wandering from side to side and lagging behind and catching up, so it is in view
+    at(st.s + 65 + Math.sin(time * 0.05) * 25, road); const tx = road.p.x + road.r.x * Math.sin(time * 0.09) * 22, tz = road.p.z + road.r.z * Math.sin(time * 0.09) * 22, ty = rider().y + 10 + Math.sin(time * 0.07) * 4;
+    const k = Math.min(1, dt * 0.35); FL.c.x += (tx - FL.c.x) * k; FL.c.z += (tz - FL.c.z) * k; FL.c.y += (ty - FL.c.y) * k;
+    if (FL.c.distanceTo(rider()) > 260) placeFlock();
+    for (const b of flock) {
+      b.a += b.w * dt; const x = Math.cos(b.a) * b.r, z = Math.sin(b.a) * b.r, y = Math.sin(time * 0.6 + b.h) * 4;
+      const np = new V3(FL.c.x + x, FL.c.y + y, FL.c.z + z); b.v.subVectors(np, b.p).divideScalar(Math.max(dt, 1e-3)); if (b.v.length() > 40) b.v.setLength(12); b.p.copy(np);
+      b.amp = Math.sin(time * 0.35 + b.h * 3) > -0.2 ? 1 : 0.12;                               // a run of beats, then a glide
+    }
+    // geese: a V of nine crossing the sky well off the road, every couple of minutes
+    if (GS.t < 0 && time > GS.next) {
+      at(st.s + 170, road); const side = Math.random() < 0.5 ? -1 : 1, start = road.p.clone().addScaledVector(road.r, side * 200); start.y = rider().y + 30 + Math.random() * 10;
+      GS.dir.copy(road.r).multiplyScalar(-side).addScaledVector(road.t, (Math.random() - 0.5) * 0.8).setY(0).normalize(); GS.t = 0;
+      const sideV = new V3(GS.dir.z, 0, -GS.dir.x);
+      geese.forEach((b, i) => { const k = Math.ceil(i / 2), s = i ? (i % 2 ? 1 : -1) : 0; b.on = true; b.kind = 'goose'; b.size = 2.4; b.rate = 3.1 + Math.random() * 0.3; b.amp = 1;
+        b.p.copy(start).addScaledVector(GS.dir, -k * 3.2).addScaledVector(sideV, s * k * 2.6); b.p.y += k * 0.3; b.v.copy(GS.dir).multiplyScalar(14); });
+    }
+    if (GS.t >= 0) { GS.t += dt; for (const b of geese) { b.p.addScaledVector(b.v, dt); b.p.y += Math.sin(time * 0.5 + b.ph) * 0.05 * dt; }
+      if (GS.t > 50) { GS.t = -1; GS.next = time + 70 + Math.random() * 80; geese.forEach(b => b.on = false); } }
+    // a few small birds flush from the verge just ahead and fly up and away from the road
+    if (time > nextStartle && !asleep && st.v > 2) {
+      nextStartle = time + 18 + Math.random() * 30; at(st.s + 30 + Math.random() * 15, road); const side = Math.random() < 0.5 ? -1 : 1, n = 2 + Math.floor(Math.random() * 3);
+      startle.forEach((b, i) => { if (i >= n) { b.on = false; return; } b.on = true; b.kind = 'startle'; b.size = 0.55; b.rate = 11 + Math.random() * 3; b.amp = 1; b.age = 0;
+        b.p.copy(road.p).addScaledVector(road.r, side * (6 + Math.random() * 3)).addScaledVector(road.t, (Math.random() - 0.5) * 4); b.p.y += 0.4 + Math.random() * 0.4;
+        b.v.copy(road.r).multiplyScalar(side * (4 + Math.random() * 3)).addScaledVector(road.t, 3 + Math.random() * 4); b.v.y = 3 + Math.random() * 2; });
+    }
+    for (const b of startle) if (b.on) { b.age += dt; b.v.y += 1.2 * dt; b.p.addScaledVector(b.v, dt); if (b.age > 7) b.on = false; }
+    // draw them all: each faces where it is going, banks into its turn, and beats its wings
+    const arr = flap.array;
+    B.forEach((b, i) => {
+      if (!b.on || asleep) { im.setMatrixAt(i, hid); return; }
+      b.ph += dt * b.rate * Math.PI * 2 * (b.amp > 0.5 ? 1 : 0.15);
+      arr[i * 2] = Math.sin(b.ph); arr[i * 2 + 1] = b.amp > 0.5 ? 1 : 0.15;
+      fwdV.copy(b.v).normalize(); if (!isFinite(fwdV.x) || fwdV.lengthSq() < 0.5) fwdV.set(0, 0, 1);
+      m4.lookAt(new V3(), fwdV.clone().negate(), up); q.setFromRotationMatrix(m4);
+      if (b.kind === 'flock') q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), -Math.sign(b.w) * 0.45));
+      im.setMatrixAt(i, m4.compose(b.p, q, sc.setScalar(b.size)));
+    });
+    im.instanceMatrix.needsUpdate = true; flap.needsUpdate = true;
+  };
+})();
+if (birdStep) st.birds.step = birdStep;
 let lean = 0, phase = 0, grade = 0, huT = 0, first = true;
 // scenery mode's weather, in order, and how many seconds each one stays
 /* ---------- laps and the lap target ----------
@@ -5144,6 +5220,7 @@ function tick() {
   stepGhost(dt);
   stepLap(dt);
   if (stepDay) stepDay(dt);
+  if (birdStep) birdStep(dt, PASS && st.dist / LEN + (+QS.get('lap') || 0) > 2.2);      // on Lakeside Pass the birds go to roost in the blue hour
   if (!PASS) stepWeather(dt);
   rainU.uVel.value.copy(pose.t).multiplyScalar(st.v);
 
