@@ -30,13 +30,13 @@
 <script type="module">
 // The Alpine Pass on its own: the world comes from alpine-world.js; this puts a camera on the track and rides it round.
 import * as THREE from 'three';
-import { build } from './alpine-world.js?v=2';
+import { build } from './alpine-world.js?v=4';
 const $ = id => document.getElementById(id), V3 = THREE.Vector3, QS = new URLSearchParams(location.search);
 const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }, mix = (a, b, t) => a + (b - a) * t;
 function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); }
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 16000); scene.add(camera);
-const W = await build({ scene, camera, renderer }), R = W.R;
+const W = await build({ scene, camera, renderer, winter: QS.has('winter') }), R = W.R;
 
 /* ---------- the bike: handlebars and a computer, seen from the saddle ---------- */
 const bars = new THREE.Group(); camera.add(bars); bars.position.set(0, 0.25, -0.12);      // drawn so the tops sit at the foot of the picture, as in the ride
@@ -52,7 +52,7 @@ const bars = new THREE.Group(); camera.add(bars); bars.position.set(0, 0.25, -0.
 }
 
 /* ---------- riding ---------- */
-let s = QS.has('at') ? +QS.get('at') : 0, paused = false, yaw = 0, pitch = 0, drag = null, last = performance.now(), cruise = QS.has('still') ? 0 : +QS.get('speed') || 9, lean = 0, speedNow = 0, hudT = 0, ph = 0, above = QS.has('above'), free = null, orb = 0, lap = 1;
+let s = QS.has('at') ? +QS.get('at') : QS.has('winter') ? R.LEN - 195 : 0, paused = false, yaw = 0, pitch = 0, drag = null, last = performance.now(), cruise = QS.has('still') ? 0 : +QS.get('speed') || 9, lean = 0, speedNow = 0, hudT = 0, ph = 0, above = QS.has('above'), free = null, orb = 0, lap = 1;
 addEventListener('keydown', e => {
   if (e.key === ' ') { paused = !paused; e.preventDefault(); }
   if (e.key === 'l' || e.key === 'L') W.lens.uniforms.uOn.value = 1 - W.lens.uniforms.uOn.value;

@@ -245,7 +245,7 @@
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
 </div>
 <div id="place"><button id="course" title="Choose where to ride. Changing place reloads the ride." aria-expanded="false">Course</button>
-  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="alpine-pass">Alpine Pass</button><button data-p="lakeside">Lakeside Pass</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button></div>
+  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="alpine-pass">Alpine Pass</button><button data-p="alpine-winter">Alpine Pass, winter evening</button><button data-p="lakeside">Lakeside Pass</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button></div>
 </div>
 <div id="newcourse" hidden role="status"><small>New course</small><b id="nc-name"></b><span id="nc-text"></span><div><button id="nc-go">Ride it</button><button id="nc-later">Later</button></div></div>
 <div id="ctl">
@@ -365,7 +365,7 @@
 <div id="loading"><div><q id="quote"></q><cite id="quoteby"></cite><small id="loadmsg">Building the ride…</small><i id="loadbar"><b></b></i></div></div>
 <script>
 // Say what is being built from the first moment, before the ride's own code has loaded: each course has its own line.
-(function () { var q = new URLSearchParams(location.search), t = q.get('theme'), m = q.get('course') === 'leckhampton' ? 'Building Leckhampton Hill…' : t === 'coast' ? 'Building the headland…' : t === 'port' ? 'Opening the gate…' : t === 'christmas' ? 'Building the valley under snow…' : t === 'alpine-pass' ? 'Carving the mountain…' : t === 'lakeside' ? 'Finding the pass…' : t === 'alpine' ? 'Building the pass…' : t === 'cotswolds' ? 'Building the lane…' : q.get('season') !== null ? 'Building the lane…' : 'Building the valley…'; document.getElementById('loadmsg').textContent = m; })();
+(function () { var q = new URLSearchParams(location.search), t = q.get('theme'), m = q.get('course') === 'leckhampton' ? 'Building Leckhampton Hill…' : t === 'coast' ? 'Building the headland…' : t === 'port' ? 'Opening the gate…' : t === 'christmas' ? 'Building the valley under snow…' : t === 'alpine-pass' ? 'Carving the mountain…' : t === 'alpine-winter' ? 'Lighting the lanterns…' : t === 'lakeside' ? 'Finding the pass…' : t === 'alpine' ? 'Building the pass…' : t === 'cotswolds' ? 'Building the lane…' : q.get('season') !== null ? 'Building the lane…' : 'Building the valley…'; document.getElementById('loadmsg').textContent = m; })();
 </script>
 <script>
 // Something to read while the valley is built: one of ten lines about riding, a different one each visit. ?quote=3 shows a chosen one.
@@ -503,7 +503,9 @@ const COAST = new URLSearchParams(location.search).get('theme') === 'coast' && n
 // down. Each lap the evening goes on: sunset, the last of the sun, blue hour, night. Its world is built in lakeside-world.js.
 // ?theme=alpine-pass: the Alpine Pass, a gravel loop over a mountain at first light in October: eight hairpins, a summit with the first snow,
 // and down through golden larches. Its world is built in alpine-world.js. PASS is either of the two: a world with its own ground, sky and light.
-const GRAVEL = new URLSearchParams(location.search).get('theme') === 'alpine-pass' && new URLSearchParams(location.search).get('course') !== 'leckhampton';
+// ?theme=alpine-winter: the same loop on a winter evening, under snow: a lamplit village by the start (alpine-village.js), lanterns up the bends, a fire at the hut.
+const GRAVEL = ['alpine-pass', 'alpine-winter'].includes(new URLSearchParams(location.search).get('theme')) && new URLSearchParams(location.search).get('course') !== 'leckhampton';
+const EVENING = GRAVEL && new URLSearchParams(location.search).get('theme') === 'alpine-winter';
 const PASS = GRAVEL || (new URLSearchParams(location.search).get('theme') === 'lakeside' && new URLSearchParams(location.search).get('course') !== 'leckhampton');
 const coastR = a => 640 + 95 * Math.sin(3 * a + 0.6) + 70 * Math.sin(5 * a + 2.1) + 34 * Math.sin(9 * a + 1), coastY = a => 76 + 24 * Math.sin(2 * a + 1) + 5 * Math.sin(4 * a + 0.5) + 3 * Math.sin(7 * a);
 const LIGHTS = [0.55, 3.6].map(a => ({ x: Math.cos(a) * (coastR(a) + 300), z: Math.sin(a) * (coastR(a) + 300) }));      // two lighthouses, each on its own rock off the headlands
@@ -559,10 +561,10 @@ scene.add(hemi);
 
 /* ---------- course: the invented valley, or a real road built from survey data ---------- */
 const COURSE = new URLSearchParams(location.search).get('course') === 'leckhampton' ? 'leckhampton' : 'valley';
-const YEARLANE = !!SEASON && !COTS, RIDE_ID = YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : GRAVEL ? 'alpine-pass' : PASS ? 'lakeside' : COURSE;
+const YEARLANE = !!SEASON && !COTS, RIDE_ID = YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : PASS ? 'lakeside' : COURSE;
 if (COAST) $('loadmsg').textContent = 'Building the headland…';
 if (PORT) $('loadmsg').textContent = 'Opening the gate…';
-if (PASS) $('loadmsg').textContent = GRAVEL ? 'Carving the mountain…' : 'Finding the pass…';
+if (PASS) $('loadmsg').textContent = EVENING ? 'Lighting the lanterns…' : GRAVEL ? 'Carving the mountain…' : 'Finding the pass…';
 if (YEARLANE) $('loadmsg').textContent = 'Building the lane…';      // The Four Seasons: built like the valley, but its own place for laps, ghost and log
 // Scenery mode (?scenery): the ride drifts along on its own at a gentle pace with nothing on screen and the weather
 // slowly changing, for leaving on in the background. ?scenery=nobars also hides the handlebars.
@@ -589,8 +591,8 @@ if (COURSE !== 'valley') {
 // Place is where you ride, season is what the land looks like, weather is the sky on top. Place and season are built
 // when the page loads, so choosing either reloads; weather changes at once. Christmas is a course of its own: the Alps at Christmas.
 {
-  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : GRAVEL ? 'alpine-pass' : PASS ? 'lakeside' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
-  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'alpine-pass' ? '?theme=alpine-pass' : place === 'lakeside' ? '?theme=lakeside' : place === 'leckhampton' ? '?course=leckhampton' : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
+  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : PASS ? 'lakeside' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
+  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'alpine-pass' ? '?theme=alpine-pass' : place === 'alpine-winter' ? '?theme=alpine-winter' : place === 'lakeside' ? '?theme=lakeside' : place === 'leckhampton' ? '?course=leckhampton' : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
   const YEAR = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
   if (!PORT) list.querySelector('[data-p="port"]').remove();      // Night Shift is put away for now: not offered, though ?theme=port still opens it
   for (const b of list.children) {
@@ -712,7 +714,7 @@ const alpR = a => { const v = alpV(a); return (650 + 70 * Math.sin(a * 3 + 0.6) 
 const alpY = a => { const v = alpV(a); return (150 + 12 * Math.sin(a * 3 + 1)) * (1 - v) + (54 + 2.5 * Math.sin(a * 4)) * v; };
 
 /* ---------- Lakeside Pass and the Alpine Pass: each its own world, with its own sky, light and film look ---------- */
-const passW = PASS ? await (await import(GRAVEL ? './alpine-world.js?v=2' : './lakeside-world.js?v=1')).build({ scene, camera, renderer }) : null;
+const passW = PASS ? await (await import(GRAVEL ? './alpine-world.js?v=4' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
 /* ---------- the road line ---------- */
@@ -3494,7 +3496,7 @@ ${body}
 st.rideFile = rideFile;                                    // for testing
 const rideFileName = () => { const d = new Date(st.track[0][0]), two = n => String(n).padStart(2, '0'); return `golden-hour-ride-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.tcx`; };
 st.rideFile = () => st.track.length < 2 ? null : { name: rideFileName(), text: rideFile() };   // for the phone remote, which can fetch the file
-st.place = real ? 'Leckhampton Hill' : YEARLANE ? 'The Four Seasons' : COAST ? 'Atlantic Coast' : GRAVEL ? 'Alpine Pass' : PASS ? 'Lakeside Pass' : PORT ? 'Night Shift' : XMAS ? 'Alps at Christmas' : 'Alps';
+st.place = real ? 'Leckhampton Hill' : YEARLANE ? 'The Four Seasons' : COAST ? 'Atlantic Coast' : EVENING ? 'Alpine Pass, winter evening' : GRAVEL ? 'Alpine Pass' : PASS ? 'Lakeside Pass' : PORT ? 'Night Shift' : XMAS ? 'Alps at Christmas' : 'Alps';
 $('tcx').addEventListener('click', () => {
   if (st.track.length < 2) return;
   const a = document.createElement('a');
@@ -4220,11 +4222,24 @@ const BOX_TINE = [[1, 1, 1.6], [3, 0.18, 0.4], [5.4, 0.06, 0.15]];
 // Gravel under the tyres, made the same way as the snow: many tiny clicks and crunches, more and sharper the faster you go
 let gravel = null;
 function stepGravel(dt) {
-  const ac = audio.ac, t = ac.currentTime;
+  const ac = audio.ac, t = ac.currentTime; if (EVENING) return stepSnow(dt, ac, t);
   if (!gravel) { gravel = { g: ac.createGain(), n: 0 }; gravel.g.gain.value = 0; gravel.g.connect(audio.amb); }
   gravel.n += Math.min(46, 6 + st.v * 4.2) * dt * (st.v > 0.6);
   for (; gravel.n >= 1; gravel.n--) { const big = Math.random() < 0.12; grain(t + Math.random() * 0.03, big ? 0.03 + Math.random() * 0.04 : 0.006 + Math.random() * 0.018, 'bandpass', big ? 320 + Math.random() * 500 : 1100 + Math.random() * 2600, big ? 0.9 : 1.4, (big ? 0.16 : 0.07) + Math.random() * 0.07, gravel.g); }
   gravel.g.gain.setTargetAtTime(Math.min(1, st.v / 8) * 0.75, t, 0.2);
+}
+// On the winter evening: packed snow creaking under the tyres, and the fire outside the hut as you pass
+let packed = null;
+function stepSnow(dt, ac, t) {
+  if (!packed) { packed = { g: ac.createGain(), n: 0, pop: 0, fire: ac.createGain(), pan: ac.createStereoPanner() }; packed.g.gain.value = packed.fire.gain.value = 0; packed.g.connect(audio.amb); packed.fire.connect(packed.pan).connect(audio.amb); }
+  packed.n += Math.min(32, st.v * 3.2) * dt * (st.v > 0.5);
+  for (; packed.n >= 1; packed.n--) grain(t + Math.random() * 0.03, 0.02 + Math.random() * 0.04, 'bandpass', 650 + Math.random() * 900, 1.2, 0.08 + Math.random() * 0.1, packed.g);
+  packed.g.gain.setTargetAtTime(Math.min(1, st.v / 9) * 1.1, t, 0.2);
+  const f = passW.fire, e = camera.matrixWorld.elements, dx = f[0] - camera.position.x, dz = f[2] - camera.position.z, d = Math.hypot(dx, dz), near = Math.max(0, 1 - d / 45) ** 2;
+  packed.fire.gain.setTargetAtTime(near * 1.1, t, 0.3); if (near <= 0) return;
+  packed.pan.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, (e[0] * dx + e[2] * dz) / (d || 1))), t, 0.2);
+  packed.pop += (10 + Math.random() * 16) * dt;
+  for (; packed.pop >= 1; packed.pop--) grain(t + Math.random() * 0.05, 0.004 + Math.random() * 0.01, 'highpass', 1500 + Math.random() * 2500, 0.7, Math.random() < 0.1 ? 0.5 : 0.12, packed.fire);
 }
 function stepXmas(dt) {
   const ac = audio.ac, t = ac.currentTime, x = xmas;
@@ -4268,6 +4283,7 @@ try { const k = JSON.parse(localStorage.getItem(SND_KEY)); if (k) for (const f o
 const sndBuf = name => snd.bufs[name] ||= fetch(`assets/sound/${name}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio.ac.decodeAudioData(b)).catch(() => null);
 // where each sound lives: [file, how far round the course (0 to 1), which side (+1 right, -1 left), metres off the road, how far it carries, how loud]
 const WORLD = XMAS || SEASON || ALPINE || PORT ? { bed: null, at: [] }
+  : EVENING ? { bed: ['season-winter', 0.3], at: [['stream', 0.979, -1, 9, 110, 0.5], ['stream', 0.008, -1, 4, 70, 0.45], ['church', 0.9916, -1, 44, 560, 0.75]] }      // a still, cold evening: the stream through the village and the bell above it
   : GRAVEL ? { bed: ['pines', 0.3], at: [['cowbells', 0.045, -1, 60, 330, 0.7], ['church', 0.993, -1, 34, 480, 0.6], ['birds', 0.13, 1, 30, 260, 0.4], ['cowbells', 0.4, -1, 80, 300, 0.45], ['birds', 0.78, 1, 30, 300, 0.35]] }      // cows in the valley and up on the high pasture, the chapel bell at the start, birds in the woods
   : PASS ? { bed: ['pines', 0.35], at: [['stream', 0.02, -1, 14, 120, 0.45], ['birds', 0.25, 1, 30, 220, 0.4]] }      // wind in the pines; water by the boathouse; birds on the climb
   : COAST ? { bed: ['sea', 1], at: [] }      // a recording of surf on rocks, heard from the clifftop
@@ -4921,7 +4937,8 @@ const SCENE_PLAN = SEASON ? [['golden', 1e9]] : ALPINE ? [['alpine', 260], ['sno
   const KEY = 'golden-hour-ride-courses', now = new Date(QS.get('today') || Date.now()), yr = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
   const xmasOn = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
   const NEW = [
-    { id: 'alpine-pass', p: 'alpine-pass', name: 'Alpine Pass', text: 'A gravel track over a mountain at sunrise. Eight hairpins, first snow at the top, golden larches on the way down.', go: '?theme=alpine-pass', here: GRAVEL },
+    { id: 'alpine-winter', p: 'alpine-winter', name: 'Alpine Pass, winter evening', text: 'The same climb under snow at dusk. A lamplit village, lanterns up every bend, and a fire burning at the top.', go: '?theme=alpine-winter', here: EVENING },
+    { id: 'alpine-pass', p: 'alpine-pass', name: 'Alpine Pass', text: 'A gravel track over a mountain at sunrise. Eight hairpins, first snow at the top, golden larches on the way down.', go: '?theme=alpine-pass', here: GRAVEL && !EVENING },
     { id: 'lakeside', p: 'lakeside', name: 'Lakeside Pass', text: 'A lake road and a mountain pass in autumn. Each lap the evening goes on.', go: '?theme=lakeside', here: PASS && !GRAVEL },
     { id: 'coast', p: 'coast', name: 'Atlantic Coast', text: 'A clifftop road at dusk with a storm coming in off the sea.', go: '?theme=coast', here: COAST },
     { id: 'seasons', p: 'seasons', name: 'The Four Seasons', text: 'A country lane through the year. Each lap is one season.', go: '?season=autumn', here: YEARLANE },
@@ -5223,7 +5240,7 @@ function tick() {
   phase += dt * Math.PI * 2 * (st.power > 5 ? 60 + Math.min(40, st.power / 8) : 0) / 60;
   const sway = Math.sin(phase);
   camera.position.copy(pose.p).addScaledVector(pose.r, LANE + sway * 0.004 * effort);
-  camera.position.y += PH.h + (st.game ? st.game.alt : 0) + (GRAVEL ? (Math.sin(st.s * 5.1) * 0.5 + Math.sin(st.s * 12.7 + 1) * 0.35 + Math.sin(st.s * 2.3) * 0.6) * 0.008 * Math.min(1, st.v / 4) : 0);      // gravel: a slight rumble
+  camera.position.y += PH.h + (st.game ? st.game.alt : 0) + (GRAVEL ? (Math.sin(st.s * 5.1) * 0.5 + Math.sin(st.s * 12.7 + 1) * 0.35 + Math.sin(st.s * 2.3) * 0.6) * (EVENING ? 0.004 : 0.008) * Math.min(1, st.v / 4) : 0);      // gravel: a slight rumble
   look.copy(ahead.p).addScaledVector(ahead.r, LANE); look.y += PH.look + (st.game ? st.game.alt - Math.min(st.game.alt * 0.2, 5) : 0);      // flying: up you go, looking a little down at the roofs
   if (st.game) st.game.fly(camera.position, look, pose, ahead, dt);                    // and, high enough, out over the mountains
   camera.lookAt(look);
@@ -5242,7 +5259,7 @@ function tick() {
   stepGhost(dt);
   stepLap(dt);
   if (stepDay) stepDay(dt);
-  if (birdStep) birdStep(dt, PASS && !GRAVEL && st.dist / LEN + (+QS.get('lap') || 0) > 2.2);      // on Lakeside Pass the birds go to roost in the blue hour
+  if (birdStep) birdStep(dt, EVENING || PASS && !GRAVEL && st.dist / LEN + (+QS.get('lap') || 0) > 2.2);      // on Lakeside Pass the birds go to roost in the blue hour
   if (!PASS) stepWeather(dt);
   rainU.uVel.value.copy(pose.t).multiplyScalar(st.v);
 
@@ -5266,7 +5283,7 @@ function tick() {
     audio.amb.gain.setTargetAtTime(snd.world ? Math.min(1.67, snd.wv / 0.6) : 0, t, 0.15);      // the slider's usual place (60) leaves these as they always were
     audio.wind.g.gain.setTargetAtTime(Math.min(0.5, st.v * st.v / 400 * 0.35 + (GRAVEL ? 0.07 * smooth(170, 280, pose.p.y) : 0)), t, 0.2);      // (and a wind that never drops on top of the Alpine Pass)
     audio.wind.f.frequency.setTargetAtTime(300 + st.v * 40, t, 0.2);
-    audio.tyre.g.gain.setTargetAtTime(Math.min(0.175, st.v / 15 * 0.125) * (XMAS ? 0.8 : COAST ? 0.4 : 1), t, 0.2);   // kept under the wind at every speed; on snow the hiss is mostly crunch, and stays as quiet as it was
+    audio.tyre.g.gain.setTargetAtTime(Math.min(0.175, st.v / 15 * 0.125) * (XMAS || EVENING ? 0.8 : COAST ? 0.4 : 1), t, 0.2);   // kept under the wind at every speed; on snow the hiss is mostly crunch, and stays as quiet as it was
     audio.rain.g.gain.setTargetAtTime(wx.rain * (COAST ? 0.012 : 0.1), t, 0.4);
     if (xmas) stepXmas(Math.min(dt, 0.1));
     if (GRAVEL) stepGravel(Math.min(dt, 0.1));
