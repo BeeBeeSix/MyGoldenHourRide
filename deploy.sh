@@ -19,6 +19,7 @@ mkdir -p dist/assets/sound && cp assets/sound/*.mp3 dist/assets/sound/      # wo
 cp remote/sf.jsonc remote/package.json remote/remote.html remote/remote-laptop.js dist/
 cp strava.html dist/                                                       # where Strava sends a rider back to after sign-in
 cp lakeside-world.js dist/                                                 # the world for Lakeside Pass (?theme=lakeside)
+cp workouts.js dist/                                                       # the structured workouts
 cp alpine-world.js alpine-village.js dist/ && cp assets/alp.bin dist/assets/                 # and for the Alpine Pass (?theme=alpine-pass), with its carved mountain, and its village on the winter evening (?theme=alpine-winter)
 cp remote/server/index.ts dist/server/
 # the ride, with the gear shifter's laptop script added just before </body>

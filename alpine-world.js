@@ -552,6 +552,7 @@ const atmos = new ShaderPass({
     uniform sampler2D tScene, tDepth; uniform mat4 uInvProj, uCamWorld; uniform vec3 uSun; uniform vec2 uSunUV; uniform float uSunOn, uNear, uFar, uRays; uniform vec3 uHaze, uHazeSun; uniform float uCamY, uMist, uAO, uAir; uniform sampler2D tAir; uniform vec2 uARes; varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tScene, vUv); float dp = texture2D(tDepth, vUv).x;
+      if (!(dot(c.rgb, vec3(1.)) < 1e5)) c.rgb = vec3(0.); if (dp < 1.) c.rgb = min(c.rgb, vec3(14.));      // a lone glint off a wet stone can come out thousands of times too bright, and the glow would spread it into a square
       vec4 v = uInvProj * vec4(vUv * 2. - 1., 1., 1.); vec3 dv = v.xyz / v.w, dw = normalize(mat3(uCamWorld) * dv);
       float s = max(dot(dw, uSun), 0.);
       // the half-size pass, enlarged: an average of the sixteen around, counting only those at the same distance

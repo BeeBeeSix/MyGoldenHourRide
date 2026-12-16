@@ -21,7 +21,7 @@
   const row = document.createElement('div'); row.className = 'dev';
   row.innerHTML = '<div class="t"><b>Gear shifter</b><span id="ds-phone">Change gear from your phone</span></div>';
   row.appendChild(btn); const devs = $('devices');
-  if (devs) devs.insertBefore(row, devs.children[1] || null); else box.appendChild(row);   // between Trainer and Voice, matching the dots
+  if (devs) devs.insertBefore(row, $('voice') ? $('voice').closest('.dev') : null); else box.appendChild(row);   // just above Voice, matching the dots
   const dot = document.createElement('span'); dot.className = 'dd'; dot.id = 'dd-phone';
   if ($('devbtn')) $('devbtn').insertBefore(dot, $('dd-voice'));
   let seen = 0;                                             // when the phone last sent anything

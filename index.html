@@ -13,7 +13,7 @@
   /* once the ride has drawn its first frame it shows through behind the quote, dim and soft: a hint of where you are about to be */
   #loading.hint { background: rgba(11,10,9,.6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
   #loading q, #loading cite, #loading small { text-shadow: 0 1px 14px rgba(0,0,0,.7); }
-  body:has(#loading) :is(#hud, #ctl, #place, #newcourse, #devices, #lapbar) { visibility: hidden; }      /* just the road, until the quote has gone */
+  body:has(#loading) :is(#hud, #ctl, #place, #newcourse, #devices, #lapbar, #workouts) { visibility: hidden; }      /* just the road, until the quote has gone */
   #loading > div { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 24px; text-align: center; }
   #loading q.long { font-size: clamp(19px, 2.5vw, 30px); max-width: 26em; }
   #loading q { font: italic 400 clamp(24px, 3.6vw, 44px)/1.25 Georgia, "Times New Roman", serif; letter-spacing: 0; text-transform: none; color: #f1e6d2; max-width: 20em; quotes: "\201C" "\201D"; }
@@ -225,6 +225,36 @@
   #lapgap small { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .5; margin-top: 3px; }
   #lapgap.credit { bottom: 46px; } #lapgap.high { bottom: 132px; }
   #credit { position: fixed; right: 14px; bottom: 10px; font-size: 10px; letter-spacing: .04em; opacity: .7; text-shadow: 0 1px 6px rgba(0,0,0,.7); max-width: 46vw; text-align: right; }
+  /* Workouts: the picker, and the strip along the top while one is running */
+  body.work #lapbar, body.work #lapgap, body.work #lapsay { display: none !important; } body.work #toast { top: 206px; }
+  #work { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 650px)); color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,.65); font-variant-numeric: tabular-nums; text-align: center; box-sizing: border-box; padding: 10px 12px 9px; border-radius: 16px; background: linear-gradient(rgba(20,16,12,.58), rgba(20,16,12,.34)); backdrop-filter: blur(4px); }
+  #work[hidden], body.clean #work, body:has(#done:not([hidden])) #work, body:has(#loading) #work, #work [hidden] { display: none !important; }
+  #work canvas { display: block; width: 100%; height: 46px; border-radius: 8px; background: rgba(20,16,12,.34); }
+  #work .nums { display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: end; margin-top: 6px; }
+  #work .nums b { display: block; font-size: 30px; line-height: 1.1; font-weight: 300; } #work .nums .mid b { font-size: 44px; } #work .nums b.off { color: #ffc46b; }
+  #work .nums span { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .78; }
+  #wo-line { margin-top: 5px; font-size: 13px; min-height: 18px; } #wo-line.say { font-size: 16px; color: #ffcf8f; }
+  #work .keys { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; transition: opacity .4s; } body.nocursor #work .keys { opacity: 0; } #work .keys output { font-size: 12px; min-width: 44px; }
+  #work .keys button { font: inherit; font-size: 11px; color: #fff; background: rgba(20,16,12,.5); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 11px; cursor: pointer; } #work .keys button:hover { background: rgba(255,255,255,.25); } #work .keys button.gold { background: #ffcf8f; border-color: #ffcf8f; color: #2a1b0a; font-weight: 600; text-shadow: none; }
+  @media (max-width: 1100px) { #work { top: 60px; width: min(560px, calc(100vw - 36px)); } body.work #toast { top: 252px; } }
+  #workouts { position: fixed; left: 50%; top: calc((100vh - var(--notice, 0px)) / 2); transform: translate(-50%, -50%); z-index: 6; width: min(780px, calc(100vw - 36px)); max-height: calc(100vh - 40px - var(--notice, 0px)); display: flex; flex-direction: column; box-sizing: border-box; border-radius: 18px; overflow: hidden;
+    background: rgba(20,16,12,.92); border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); color: #fff; font-size: 13px; line-height: 1.4; }
+  #workouts[hidden], #workouts [hidden] { display: none !important; } #workouts button, #workouts input { font: inherit; color: inherit; }
+  #workouts .head { display: flex; align-items: center; gap: 14px; padding: 16px 20px 12px; } #workouts .head h3 { flex: 1; margin: 0; font-size: 20px; font-weight: 300; }
+  #workouts .ftp { display: inline-flex; align-items: center; gap: 6px; } #workouts .ftp input { width: 58px; text-align: center; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 5px 2px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; } #workouts .ftp input::-webkit-inner-spin-button { display: none; }
+  #workouts .round { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: none; cursor: pointer; line-height: 1; padding: 0; } #workouts .round:hover { background: rgba(255,255,255,.16); }
+  #workouts .tip { margin: 0 20px 10px; opacity: .72; }
+  #workouts .list { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 10px; padding: 2px 20px 16px; }
+  #workouts .card { position: relative; display: block; text-align: left; padding: 11px 12px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); cursor: pointer; min-width: 0; }
+  #workouts .card:hover { background: rgba(255,255,255,.1); } #workouts .card.on { border-color: #ffcf8f; background: rgba(255,207,143,.13); }
+  #workouts .card svg { display: block; width: 100%; height: 40px; margin-bottom: 9px; } #workouts .card b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #workouts .card small { font-size: 12px; opacity: .7; }
+  #workouts .foot { display: flex; align-items: center; gap: 14px; padding: 13px 20px; border-top: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.25); } #workouts .foot p { flex: 1; margin: 0; min-height: 36px; } #workouts .foot p.bad { color: #ffb38f; }
+  #workouts .pill { border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: none; padding: 8px 14px; cursor: pointer; white-space: nowrap; } #workouts .pill:hover { background: rgba(255,255,255,.14); } #workouts #wk-go { background: #ffcf8f; border-color: #ffcf8f; color: #2a1b0a; font-weight: 600; padding: 9px 22px; } #workouts #wk-go:disabled { opacity: .4; cursor: default; }
+  #workouts .opts { display: flex; align-items: center; gap: 10px; padding: 0 20px 14px; } #workouts .opts label { display: inline-flex; gap: 7px; align-items: center; margin-left: auto; opacity: .85; cursor: pointer; } #workouts .opts input { accent-color: #ffcf8f; }
+  #work .keys button { white-space: nowrap; }
+  @media (max-width: 620px) { #workouts .head { gap: 8px; padding: 14px 14px 10px; } #workouts .head h3 { font-size: 17px; } #workouts .ftp span:last-child { display: none; } #workouts .ftp input { width: 46px; } #workouts .list { padding: 2px 14px 12px; } #work .keys { flex-wrap: wrap; justify-content: center; } #devlabel { display: none; } }
+  #done { max-height: calc(100vh - 40px); overflow: auto; }
+  #done #d-work { margin: -6px 0 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.18); font-size: 13px; font-variant-numeric: tabular-nums; } #done #d-work b { font-weight: 600; } #done #d-work table { width: 100%; border-collapse: collapse; margin-top: 8px; } #done #d-work td, #done #d-work th { padding: 4px 0; text-align: right; border-top: 1px solid rgba(255,255,255,.12); font-weight: 400; } #done #d-work th { border: 0; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .65; } #done #d-work :is(td, th):first-child { text-align: left; } #done #d-work button { margin-top: 10px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -240,6 +270,8 @@
   <div><b id="h-sp">0:00</b><span>time</span></div>
   <div><b id="h-gr">0.0</b><span>gradient %</span></div>
   <div><b id="h-di">0.00</b><span>km</span></div>
+  <div id="h-hr" hidden><b id="h-bpm">0</b><span>heart rate</span></div>
+  <div id="h-cad" hidden><b id="h-rpm">0</b><span>rpm</span></div>
   <div id="h-gear" hidden><b id="h-ge">6</b><span>gear</span></div>
   <div id="h-pacer" hidden><b id="h-gap">0 s</b><span id="h-pw2">pacer</span></div>
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
@@ -249,7 +281,8 @@
 </div>
 <div id="newcourse" hidden role="status"><small>New course</small><b id="nc-name"></b><span id="nc-text"></span><div><button id="nc-go">Ride it</button><button id="nc-later">Later</button></div></div>
 <div id="ctl">
-  <button id="devbtn" aria-expanded="false" title="Connect your bike, and turn on voice control"><span class="dd" id="dd-trainer"></span><span class="dd" id="dd-voice"></span><span id="devlabel">Connect bike</span></button>
+  <button id="devbtn" aria-expanded="false" title="Connect your bike, and turn on voice control"><span class="dd" id="dd-trainer"></span><span class="dd" id="dd-hr"></span><span class="dd" id="dd-voice"></span><span id="devlabel">Connect bike</span></button>
+  <button id="workbtn" title="Structured workouts: your trainer holds the power for each interval">Workouts</button>
   <button id="menubtn" aria-label="Settings" aria-expanded="false" title="Settings: weather, gears, hills, pacer, sound and more (M key)"><!-- cog icon from Feather, MIT licence --><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </div>
 <div id="menu" hidden>
@@ -305,9 +338,23 @@
 <div id="log" hidden></div>
 <div id="devices" hidden role="dialog" aria-label="Connect bike">
   <div class="dev"><div class="t"><b>Trainer</b><span id="ds-trainer">Not connected</span></div><button id="bt">Connect</button></div>
+  <div class="dev"><div class="t"><b>Heart rate</b><span id="ds-hr">Not connected</span></div><button id="hrbt" title="A chest strap, armband or watch that shares heart rate over Bluetooth">Connect</button></div>
   <div class="dev"><div class="t"><b>Voice</b><span id="ds-voice">Off</span></div><button id="voice" title="Say: rain, mist, overcast, sunny, skip, back, stop, carry on, hide or show. For a smart trainer: gear up, gear down, a gear number such as “four” or “gear four”, easier, harder, flat, full">Turn on</button></div>
 </div>
 <div id="toast"></div>
+<div id="work" hidden aria-label="Workout">
+  <canvas id="wo-strip"></canvas>
+  <div class="nums"><div><b id="wo-now">0</b><span>your watts</span></div><div class="mid"><b id="wo-left">0:00</b><span id="wo-name"></span></div><div><b id="wo-want">0</b><span>target watts</span></div></div>
+  <div id="wo-line" aria-live="polite"></div>
+  <div class="keys"><button id="wo-less" aria-label="Make the workout easier" title="2 % easier (also the , key)">−</button><output id="wo-bias" title="How hard you are doing this workout">100 %</output><button id="wo-more" aria-label="Make the workout harder" title="2 % harder (also the . key)">+</button><button id="wo-pause">Pause</button><button id="wo-skip">Skip interval</button><button id="wo-use" class="gold" hidden></button><button id="wo-end">End workout</button></div>
+</div>
+<div id="workouts" hidden role="dialog" aria-label="Workouts">
+  <div class="head"><h3>Workouts</h3><span class="ftp" title="Functional threshold power: the most you could hold for about an hour. Every workout is set from it."><span>Your FTP</span><button class="round" id="ftpless" aria-label="Lower FTP">−</button><input id="ftp" type="number" min="60" max="600" aria-label="Your FTP in watts"><button class="round" id="ftpmore" aria-label="Higher FTP">+</button><span>W</span></span><button class="round" id="wk-x" aria-label="Close">✕</button></div>
+  <p class="tip" id="wk-tip"></p>
+  <div class="list" id="wk-list"></div>
+  <div class="opts"><button class="pill" id="wk-open" title="A .zwo, .erg or .mrc file. It is kept in this browser.">Open a workout file</button><button class="pill" id="wk-drop" hidden>Remove this one</button><input type="file" id="wk-file" accept=".zwo,.erg,.mrc" multiple hidden><label><input type="checkbox" id="wk-beep" checked> Beep before each change</label></div>
+  <div class="foot"><p id="wk-about"></p><button class="pill" id="wk-go" disabled>Start</button></div>
+</div>
 <div id="lapbar" hidden><i id="lapfill"></i><u style="left:25%"></u><u style="left:50%"></u><u style="left:75%"></u></div>
 <div id="lapgap" hidden><b id="lg-n">—</b><span id="lg-l"></span><small id="lg-t"></small></div>
 <div id="streambar" hidden><b id="sb-a"></b><span id="sb-b"></span></div>
@@ -315,6 +362,8 @@
 <div id="help" hidden role="dialog" aria-label="Help">
   <h3>Riding</h3>
   <p>Click <b>Connect bike</b> at the top right, connect your trainer and pedal. It needs Chrome or Edge. With no trainer, set your power with the slider in the menu.</p>
+  <h3>Workouts</h3>
+  <p>Press <b>Workouts</b>, set your FTP and choose one, or open your own .zwo, .erg or .mrc file. A smart trainer holds each target for you, so you only keep the pedals turning. If your legs stall it eases off until you spin up again. The gear keys make the whole workout 2 % easier or harder.</p>
   <h3>Say it</h3>
   <p>Turn on <b>Voice</b> from the same place, then say:</p>
   <dl>
@@ -353,7 +402,9 @@
   <div class="stats">
     <div><b id="d-km">0.0</b><span>km</span></div><div><b id="d-time">0:00</b><span>riding time</span></div>
     <div><b id="d-pw">0</b><span>average watts</span></div><div><b id="d-up">0</b><span>metres climbed</span></div>
+    <div id="d-hrc" hidden><b id="d-hr">0</b><span>average heart rate</span></div><div id="d-topc" hidden><b id="d-top">0</b><span>highest heart rate</span></div>
   </div>
+  <div id="d-work" hidden></div>
   <div id="d-pacer" hidden></div>
   <div id="d-ghost" hidden></div>
   <div id="d-laps" hidden></div>
@@ -405,6 +456,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as WK from './workouts.js?v=1';
 
 const V3 = THREE.Vector3;
 const $ = id => document.getElementById(id);
@@ -714,7 +766,7 @@ const alpR = a => { const v = alpV(a); return (650 + 70 * Math.sin(a * 3 + 0.6) 
 const alpY = a => { const v = alpV(a); return (150 + 12 * Math.sin(a * 3 + 1)) * (1 - v) + (54 + 2.5 * Math.sin(a * 4)) * v; };
 
 /* ---------- Lakeside Pass and the Alpine Pass: each its own world, with its own sky, light and film look ---------- */
-const passW = PASS ? await (await import(GRAVEL ? './alpine-world.js?v=4' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
+const passW = PASS ? await (await import(GRAVEL ? './alpine-world.js?v=5' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
 /* ---------- the road line ---------- */
@@ -3442,6 +3494,7 @@ const stopRide = () => {
   $('d-km').textContent = (st.dist / 1000).toFixed(st.dist < 99950 ? 2 : 1); $('d-time').textContent = clockTime(st.time);
   $('d-pw').textContent = st.time > 1 ? Math.round(st.work / st.time) : 0; $('d-up').textContent = Math.round(st.climb);
   $('tcx').hidden = st.track.length < 2; stravaShow();
+  { const hrs = st.track.map(p => p[7]).filter(Boolean), got = hrs.length > 10; $('d-hrc').hidden = $('d-topc').hidden = !got; if (got) { $('d-hr').textContent = Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length); $('d-top').textContent = hrs.reduce((a, b) => Math.max(a, b), 0); } } workDone();
   const verdict = st.pacerResult ? st.pacerResult() : ''; $('d-pacer').hidden = !verdict; $('d-pacer').textContent = verdict;
   // the ghost's verdict first (against the ghost you rode with), then whether this ride is the new ghost
   const spooked = st.ghostResult ? st.ghostResult() : '', best = st.keepGhost ? st.keepGhost() : false;
@@ -3478,19 +3531,25 @@ const bngToLatLon = (E, N) => {
 };
 const rideFile = () => {
   const iso = t => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z'), pts = st.track, t0 = pts[0][0];
-  const body = pts.map(([t, x, y, z, d, v, w]) => {
+  const body = list => list.map(([t, x, y, z, d, v, w, hr, rpm]) => {
     let pos = '';
     if (real && real.origin) { const [la, lo] = bngToLatLon(real.origin[0] + x, real.origin[1] - z); pos = `<Position><LatitudeDegrees>${la.toFixed(6)}</LatitudeDegrees><LongitudeDegrees>${lo.toFixed(6)}</LongitudeDegrees></Position>`; }
     return `<Trackpoint><Time>${iso(t)}</Time>${pos}<AltitudeMeters>${y.toFixed(1)}</AltitudeMeters><DistanceMeters>${d.toFixed(1)}</DistanceMeters>`
+      + (hr ? `<HeartRateBpm><Value>${hr}</Value></HeartRateBpm>` : '') + (rpm != null ? `<Cadence>${Math.min(254, Math.round(rpm))}</Cadence>` : '')
       + `<Extensions><ns3:TPX><ns3:Speed>${v.toFixed(2)}</ns3:Speed><ns3:Watts>${Math.round(w)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`;
   }).join('\n');
+  // one lap for the whole ride, or, after a workout, a lap for each interval
+  const parts = []; for (const p of pts) { const last = parts.at(-1); if (last && last.k === p[9]) last.list.push(p); else parts.push({ k: p[9], list: [p] }); }
+  const laps = parts.map((q, i) => { const from = i ? parts[i - 1].list.at(-1)[4] : 0, hrs = q.list.map(p => p[7]).filter(Boolean), step = wo.w && q.k >= 0 ? wo.w.steps[q.k] : null, one = parts.length === 1;
+    return `<Lap StartTime="${iso(q.list[0][0])}"><TotalTimeSeconds>${one ? Math.round(st.time) : q.list.length}</TotalTimeSeconds><DistanceMeters>${(one ? st.dist : q.list.at(-1)[4] - from).toFixed(1)}</DistanceMeters><Calories>${Math.round(q.list.reduce((a, p) => a + p[6], 0) / 1000)}</Calories>`
+      + (hrs.length ? `<AverageHeartRateBpm><Value>${Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length)}</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>${Math.max(...hrs)}</Value></MaximumHeartRateBpm>` : '')
+      + `<Intensity>${step && !step.free && Math.max(step.a, step.b) < 0.62 ? 'Resting' : 'Active'}</Intensity><TriggerMethod>Manual</TriggerMethod>\n<Track>\n${body(q.list)}\n</Track></Lap>`; }).join('\n');
+  const plain = s => s.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
 <Activities><Activity Sport="Biking"><Id>${iso(t0)}</Id>
-<Lap StartTime="${iso(t0)}"><TotalTimeSeconds>${Math.round(st.time)}</TotalTimeSeconds><DistanceMeters>${st.dist.toFixed(1)}</DistanceMeters><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>
-<Track>
-${body}
-</Track></Lap><Notes>Golden Hour Ride, ${st.place}</Notes></Activity></Activities>
+${laps}
+<Notes>Golden Hour Ride, ${plain((wo.w && wo.log.length ? wo.w.name + ', ' : '') + st.place)}</Notes></Activity></Activities>
 </TrainingCenterDatabase>`;
 };
 st.rideFile = rideFile;                                    // for testing
@@ -3551,7 +3610,7 @@ const sendToStrava = async () => {
       const form = new FormData();
       form.append('file', new Blob([rideFile()], { type: 'application/vnd.garmin.tcx+xml' }), rideFileName());
       form.append('data_type', 'tcx'); form.append('trainer', '1'); form.append('external_id', rideFileName());
-      form.append('name', 'Golden Hour Ride: ' + st.place);
+      form.append('name', wo.w && wo.log.length ? wo.w.name + ', ' + st.place : 'Golden Hour Ride: ' + st.place);
       form.append('description', 'Ridden indoors on Golden Hour Ride. ' + location.origin);
       return fetch(STRAVA_API + '/uploads', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: form });
     };
@@ -3582,10 +3641,11 @@ st.strava = strava;                                        // for testing
 const resumeRide = () => { st.stopped = false; $('done').hidden = true; if (st.v < 3) st.v = 3; stravaReset(); };
 $('stop').addEventListener('click', stopRide);
 $('resume').addEventListener('click', resumeRide);
-$('again').addEventListener('click', () => { if (st.newRide) st.newRide(); st.dist = st.time = st.work = st.climb = 0; st.track = []; st.sampled = -1; if (st.pacerReset) st.pacerReset(); if (st.ghostReset) st.ghostReset(); if (st.lapReset) st.lapReset(); resumeRide(); });
+$('again').addEventListener('click', () => { workClear(); if (st.newRide) st.newRide(); st.dist = st.time = st.work = st.climb = 0; st.track = []; st.sampled = -1; if (st.pacerReset) st.pacerReset(); if (st.ghostReset) st.ghostReset(); if (st.lapReset) st.lapReset(); resumeRide(); });
 // Restart: back to the start with the numbers at nothing, without loading the page again, so the trainer and everything else stay as they are.
 // The ride so far stays in the log (and may be your new ghost). The button asks once, so a stray tap mid-ride costs nothing.
 const restartRide = () => {
+  workClear();
   if (st.keepGhost) st.keepGhost();
   if (st.newRide) st.newRide(); st.dist = st.time = st.work = st.climb = 0; st.track = []; st.sampled = -1;
   st.s = st.s0 ?? START; st.v = 6;
@@ -3643,8 +3703,23 @@ function bikeDataPower(d) {
   if (f & 0x20) o += 2;
   return o + 2 <= d.byteLength ? d.getInt16(o, true) : null;
 }
+const bikeDataCadence = d => { if (d.byteLength < 4) return null; const f = d.getUint16(0, true); if (!(f & 0x04)) return null; const o = 2 + (f & 0x01 ? 0 : 2) + (f & 0x02 ? 2 : 0); return o + 2 <= d.byteLength ? d.getUint16(o, true) / 2 : null; };
+// The Cycling Power service counts crank turns and gives the time of the last one; two readings apart make a cadence.
+function crankCadence(d) {
+  const f = d.getUint16(0, true); if (!(f & 0x20)) return null;
+  const o = 4 + (f & 0x01 ? 1 : 0) + (f & 0x04 ? 2 : 0) + (f & 0x10 ? 6 : 0); if (o + 4 > d.byteLength) return null;
+  const r = d.getUint16(o, true), t = d.getUint16(o + 2, true), now = performance.now(), c = bike.crank;
+  if (!c) { bike.crank = { r, t, at: now, rpm: 0 }; return null; }
+  const dr = (r - c.r) & 0xFFFF, dt = (t - c.t) & 0xFFFF;
+  if (dr && dt) { const rpm = dr * 61440 / dt; if (rpm < 220) c.rpm = rpm; c.r = r; c.t = t; c.at = now; } else if (now - c.at > 2500) c.rpm = 0;
+  return c.rpm;
+}
+const setCad = c => { if (c === null) return; bike.cad = c; bike.cadAt = performance.now(); };
+const cadNow = () => bike.dev && bike.cadAt && performance.now() - bike.cadAt < 5000 ? bike.cad : null;      // null: this trainer does not say
 const OP_CONTROL = 0x00, OP_SIM = 0x11, OP_REPLY = 0x80, OP_OK = 0x01;
-const bike = { dev: null, known: null, point: null, busy: false, sent: 0, at: 0, fails: 0, timer: 0, tries: 0 };
+const OP_POWER = 0x05, OP_START = 0x07, FTMS_FEATURE = 0x2ACC;      // hold this many watts (ERG mode); begin; and what the trainer says it can do
+const wo = { on: false, w: null, t: 0, bias: 1, give: 1, log: [] };      // the workout being ridden, see 'workouts' further down
+const bike = { dev: null, known: null, point: null, erg: false, mode: 'sim', watts: -1, refused: 0, crank: null, busy: false, sent: 0, at: 0, fails: 0, timer: 0, tries: 0 };
 // How much of the road's gradient the trainer is asked to feel. Half by default, like most indoor games,
 // so a 10 % climb pedals like 5 %; descents count half again. ?hills=100 gives the full gradient, ?hills=0 none.
 const HILLS_KEY = 'golden-hour-ride-hills';         // kept in this browser; ?hills= sets it for one visit
@@ -3671,6 +3746,7 @@ let GEAR = GEAR_MID;
 st.bike = bike; st.sendGrade = () => sendGrade();   // for testing without a trainer
 st.useTrainer = dev => useTrainer(dev);
 const setGear = n => {
+  if (wo.on) { if (n !== GEAR) nudge(n > GEAR ? 1 : -1); return wo.w.name + ' at ' + Math.round(wo.bias * 100) + ' %'; }      // in a workout the gear buttons turn the whole session up or down
   GEAR = Math.max(1, Math.min(GEARS, Math.round(n)));
   $('h-ge').textContent = GEAR; $('gval').textContent = GEAR;
   bike.at = 0; if (bike.point) sendGrade();        // tell the trainer now, not on the next quarter-second tick
@@ -3716,16 +3792,22 @@ function simParams(gradePct) {
   return d;
 }
 
-// about once a second, or sooner when the gradient has moved by more than 0.5 %
+const powerParams = w => { const d = new DataView(new ArrayBuffer(3)); d.setUint8(0, OP_POWER); d.setInt16(1, Math.max(0, Math.min(2000, w)), true); return d; };
+// About once a second, or sooner when the gradient has moved by more than 0.5 %. In a workout the trainer is told a number of watts
+// instead, whenever that number changes (and every ten seconds in any case, in case one went astray).
 async function sendGrade() {
+  const now = performance.now(), wait = now - bike.at, hold = ergWatts(); if (!bike.point || bike.busy || wait < 250) return;
   const hill = GAME ? 0 : Math.max(-20, Math.min(20, grade)) * (grade > 0 ? HILLS : HILLS * 0.5);      // the game is for small legs: no hills to push against
-  const now = performance.now(), g = Math.max(-20, Math.min(20, hill + (GEAR - GEAR_MID) * GEAR_STEP)), wait = now - bike.at;
-  if (!bike.point || bike.busy || wait < 250 || (wait < 1000 && Math.abs(g - bike.sent) <= 0.5)) return;
+  const g = Math.max(-20, Math.min(20, hill + (GEAR - GEAR_MID) * GEAR_STEP));
+  if (hold !== null ? bike.mode === 'erg' && hold === bike.watts && wait < 10000 : bike.mode === 'sim' && wait < 1000 && Math.abs(g - bike.sent) <= 0.5) return;
   bike.busy = true; bike.at = now;
   const point = bike.point;
-  try { await point.writeValueWithResponse(simParams(g)); bike.sent = g; bike.fails = 0; }
-  catch (err) {
-    // three misses in a row: give up on gradient and carry on with power only
+  try {
+    if (hold !== null) { if (bike.mode !== 'erg') await ftmsAsk(point, [OP_START]).catch(() => {}); await point.writeValueWithResponse(powerParams(hold)); bike.watts = hold; bike.mode = 'erg'; }      // (some trainers want to be told to start before they will hold a power; the rest say no and carry on)
+    else { await point.writeValueWithResponse(simParams(g)); bike.sent = g; bike.mode = 'sim'; }
+    bike.fails = 0;
+  } catch (err) {
+    // three misses in a row: give up on control and carry on with power only
     if (bike.point === point && ++bike.fails >= 3) { bike.point = null; clearInterval(bike.timer); btLabel(); }
   }
   bike.busy = false;
@@ -3736,6 +3818,11 @@ async function ftmsStart(server) {
     const point = await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_POINT);
     await point.startNotifications();
     await ftmsAsk(point, [OP_CONTROL]);
+    // can it hold a power? It says so in its list of features; if it keeps no list, try it and see
+    let erg = true; try { const f = await (await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_FEATURE)).readValue(); if (f.byteLength >= 8) erg = !!(f.getUint32(4, true) & 0x08); } catch {}
+    point.addEventListener('characteristicvaluechanged', e => { const d = e.target.value; if (d.byteLength < 3 || d.getUint8(0) !== OP_REPLY || d.getUint8(1) !== OP_POWER) return;
+      if (d.getUint8(2) === OP_OK) bike.refused = 0; else if (++bike.refused >= 3 && bike.erg) { bike.erg = false; toast('This trainer will not hold a power. Ride to the target instead'); } });
+    Object.assign(bike, { erg, mode: 'sim', watts: -1, refused: 0 });
     Object.assign(bike, { point, busy: false, sent: 0, at: 0, fails: 0 });
     bike.timer = setInterval(sendGrade, 250);
   } catch (err) { bike.point = null; }                     // no FTMS, or control not given: power only
@@ -3755,9 +3842,9 @@ async function useTrainer(dev) {
   let ch, read;
   try {
     ch = await (await server.getPrimaryService('cycling_power')).getCharacteristic('cycling_power_measurement');
-    read = d => d.getInt16(2, true);
+    read = d => { setCad(crankCadence(d)); return d.getInt16(2, true); };
   } catch (err) {
-    try { ch = await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_BIKE); read = bikeDataPower; }
+    try { ch = await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_BIKE); read = d => { setCad(bikeDataCadence(d)); return bikeDataPower(d); }; }
     catch (err2) { try { dev.gatt.disconnect(); } catch {} throw new Error('no power'); }
   }
   await ch.startNotifications();
@@ -3768,10 +3855,15 @@ async function useTrainer(dev) {
   if (!watched.has(dev)) {
     watched.add(dev);
     dev.addEventListener('gattserverdisconnected', () => {
-      st.trainer = false; clearInterval(bike.timer); bike.dev = bike.point = null; btLabel();
+      st.trainer = false; clearInterval(bike.timer); bike.dev = bike.point = null; bike.cadAt = 0; btLabel();
       rejoin(dev);
     });
   }
+  bike.crank = null; bike.cadAt = 0;
+  try {                                                      // a trainer that leaves crank turns out of its power messages may still give cadence in its FTMS ones
+    const bd = await (await server.getPrimaryService(FTMS)).getCharacteristic(FTMS_BIKE);
+    if (bd !== ch) { await bd.startNotifications(); bd.addEventListener('characteristicvaluechanged', e => { if (!bike.crank) setCad(bikeDataCadence(e.target.value)); }); }
+  } catch {}
   bike.dev = bike.known = dev; bike.tries = 0; bike.since = performance.now(); bike.heard = 0; $('bt').title = dev.name || '';
   try { localStorage.setItem(TRAINER_KEY, JSON.stringify({ id: dev.id, name: dev.name || '' })); } catch {}
   await ftmsStart(server);
@@ -3793,10 +3885,38 @@ async function rejoin(dev) {
 async function knownTrainers() {
   const list = bike.known ? [bike.known] : [], last = lastTrainer();
   if (navigator.bluetooth.getDevices) {
-    try { for (const d of await navigator.bluetooth.getDevices()) if (!list.includes(d)) (last && d.id === last.id ? list.unshift(d) : list.push(d)); } catch {}
+    try { const strap = hrLast(); for (const d of await navigator.bluetooth.getDevices()) if (!list.includes(d) && !(strap && d.id === strap.id)) (last && d.id === last.id ? list.unshift(d) : list.push(d)); } catch {}
   }
   return list;
 }
+
+
+/* Heart rate: a strap, armband or watch that shares it over Bluetooth, remembered and gone back to like the trainer. */
+const HR_KEY = 'golden-hour-ride-strap', hrm = { dev: null, known: null, bpm: 0, at: 0, tries: 0 };
+function hrLast() { try { return JSON.parse(localStorage.getItem(HR_KEY)) || null; } catch { return null; } }
+const hrNow = () => hrm.dev && performance.now() - hrm.at < 6000 ? hrm.bpm : 0;
+const hrLabel = t => { const last = hrLast(); $('dd-hr').className = 'dd' + (hrm.dev ? ' ok' : ''); $('ds-hr').textContent = t || (hrm.dev ? hrm.dev.name || 'Connected' : 'Not connected'); $('hrbt').textContent = hrm.dev ? 'Disconnect' : hrm.known || (last && navigator.bluetooth && navigator.bluetooth.getDevices) ? 'Reconnect' : 'Connect'; };
+async function useStrap(dev) {
+  const server = await within(dev.gatt.connect(), 8000); let ch;
+  try { ch = await (await server.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement'); await ch.startNotifications(); } catch (err) { try { dev.gatt.disconnect(); } catch {} throw err; }
+  ch.addEventListener('characteristicvaluechanged', e => { const d = e.target.value, f = d.getUint8(0); hrm.bpm = (f & 0x06) === 0x04 ? 0 : f & 0x01 ? d.getUint16(1, true) : d.getUint8(1); hrm.at = performance.now(); });      // (0 while the strap says it is not touching skin)
+  if (!watched.has(dev)) { watched.add(dev); dev.addEventListener('gattserverdisconnected', async () => {
+    if (hrm.dev !== dev) return; hrm.dev = null; hrLabel();
+    while (!hrm.dev && hrm.known === dev && hrm.tries < 6) { hrm.tries++; hrLabel('Reconnecting…'); await new Promise(r => setTimeout(r, 2500)); if (hrm.dev || hrm.known !== dev) return; try { await useStrap(dev); return; } catch {} } hrLabel(); }); }
+  hrm.dev = hrm.known = dev; hrm.tries = 0; hrm.at = 0; try { localStorage.setItem(HR_KEY, JSON.stringify({ id: dev.id, name: dev.name || '' })); } catch {}
+  hrLabel();
+}
+const strapAgain = async () => { const last = hrLast(), list = hrm.known ? [hrm.known] : []; if (last && navigator.bluetooth.getDevices) try { for (const d of await navigator.bluetooth.getDevices()) if (d.id === last.id && !list.includes(d)) list.push(d); } catch {} for (const d of list) try { await useStrap(d); return true; } catch {} return false; };
+$('hrbt').addEventListener('click', async () => {
+  if (!navigator.bluetooth) { hrLabel('Needs Chrome or Edge'); return; }
+  if (hrm.dev) { const d = hrm.dev; hrm.dev = hrm.known = null; try { d.gatt.disconnect(); } catch {} hrLabel(); return; }
+  if (hrm.busy) return; hrm.busy = true; hrm.tries = 99;
+  try { if (hrm.known || hrLast()) { hrLabel('Reconnecting…'); if (await strapAgain()) return; }
+    hrLabel('Pick your strap from the list, then press Pair'); const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] }); hrLabel('Connecting…'); await useStrap(dev); }
+  catch (err) { hrLabel(err && err.name === 'NotFoundError' ? '' : 'No answer. Is it on, and not in use by another app?'); }
+  finally { hrm.busy = false; }
+});
+hrLabel(); st.hrm = hrm; st.useStrap = useStrap;
 
 // a plain reason for a trainer that would not connect
 const whyNot = err => {
@@ -3839,8 +3959,8 @@ setHills(HILLS * 100);
 // connected; and as the next page arrives, go straight back to it, with no click where the browser allows that. Where it
 // does not, Connect bike opens with one Reconnect button to press.
 const REJOIN_KEY = 'golden-hour-ride-rejoin';
-addEventListener('pagehide', () => { try { if (bike.dev) sessionStorage.setItem(REJOIN_KEY, Date.now()); } catch {} });
-(async () => {
+addEventListener('pagehide', () => { try { if (bike.dev) sessionStorage.setItem(REJOIN_KEY, Date.now()); if (hrm.dev) sessionStorage.setItem(REJOIN_KEY + '-hr', Date.now()); } catch {} });
+const rejoined = (async () => {
   let t = 0; try { t = +sessionStorage.getItem(REJOIN_KEY); sessionStorage.removeItem(REJOIN_KEY); } catch {}
   if (!t || Date.now() - t > 120000 || !navigator.bluetooth) return;
   const ask = () => { btLabel(); setDevices(true); $('ds-trainer').textContent = 'Press Reconnect to carry on'; };
@@ -3856,6 +3976,7 @@ addEventListener('pagehide', () => { try { if (bike.dev) sessionStorage.setItem(
   } finally { bike.busyJoin = false; }
   if (bike.dev) btLabel(); else ask();
 })();
+rejoined.catch(() => {}).then(() => { let t = 0; try { t = +sessionStorage.getItem(REJOIN_KEY + '-hr'); sessionStorage.removeItem(REJOIN_KEY + '-hr'); } catch {} if (t && Date.now() - t < 120000 && navigator.bluetooth) strapAgain(); });      // then the heart rate strap, quietly
 st.rejoinKey = REJOIN_KEY;
 
 /* ---------- handlebar controller (Bluetooth) ----------
@@ -4003,6 +4124,131 @@ st.rejoinKey = REJOIN_KEY;
   });
 }
 
+/* ---------- workouts ----------
+   Pick one, and the trainer holds each interval's power (ERG mode) while the road goes by. Targets are a share of the rider's FTP.
+   The clock waits while you are not pedalling. If your legs stall the trainer lets go, then brings the power back over six seconds,
+   because a trainer holding a power pushes harder the slower you pedal. Without a trainer that can hold a power, you ride to the number. */
+const FTP_KEY = 'golden-hour-ride-ftp', MINE_KEY = 'golden-hour-ride-workouts', BEEP_KEY = 'golden-hour-ride-beeps';
+let FTP = 200, ftpKnown = false; try { const n = +localStorage.getItem(FTP_KEY); if (n >= 60 && n <= 600) { FTP = n; ftpKnown = true; } } catch {}
+const setFTP = n => { n = Math.round(n); if (!isFinite(n)) n = FTP; FTP = Math.max(60, Math.min(600, n)); ftpKnown = true; try { localStorage.setItem(FTP_KEY, FTP); } catch {} $('ftp').value = FTP; wkTip(); };
+const readMine = () => { try { const a = JSON.parse(localStorage.getItem(MINE_KEY)); return Array.isArray(a) ? a.filter(w => w && w.id && Array.isArray(w.steps)) : []; } catch { return []; } };
+const trainerLost = () => wo.had && !bike.dev;      // it was there when the workout began
+const pedalling = () => !trainerLost() && (!bike.dev || st.target > 15 || (cadNow() || 0) > 20);
+const workWant = () => { const p = wo.on && WK.where(wo.w, wo.t); return p && p.share !== null ? p.share * FTP * wo.bias : null; };       // what the workout asks for now, in watts; null when it asks for nothing
+const ergWatts = () => { if (!wo.on || !bike.erg || !bike.point) return null; const w = workWant(); if (w === null) return null; const soft = Math.min(w, FTP * 0.4); return Math.round(soft + (w - soft) * (st.stopped ? 0 : wo.give)); };
+const nudge = d => { wo.bias = Math.max(0.5, Math.min(1.3, Math.round((wo.bias + d * 0.02) * 100) / 100)); bike.at = Math.min(bike.at, performance.now() - 1000); drawWork(); };
+const workSay = (t, secs = 5) => { wo.say = t; wo.sayTo = performance.now() + secs * 1000; };
+const spell = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return m && r ? `${m} min ${r} s` : m ? `${m} min` : `${r} s`; };
+const wkWatts = x => x.free ? 'ride freely' : Math.round(x.a * FTP * wo.bias) === Math.round(x.b * FTP * wo.bias) ? Math.round(x.a * FTP * wo.bias) + ' W' : `${Math.round(x.a * FTP * wo.bias)} to ${Math.round(x.b * FTP * wo.bias)} W`;
+const beep = (f, len, vol = 0.1) => { if (!audio || !wo.beep) return; const { ac } = audio, o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.setValueAtTime(vol, t + len - 0.04); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.02); };
+try { wo.beep = localStorage.getItem(BEEP_KEY) !== 'off'; } catch { wo.beep = true; }
+
+function workStart(w) {
+  if (st.stopped) resumeRide();
+  if (st.time < 300) { if (st.newRide) st.newRide(); st.dist = st.time = st.work = st.climb = 0; st.track = []; st.sampled = -1; stravaReset(); }      // hardly begun: the workout is the ride. Further in, it joins the ride you are on
+  else for (const p of st.track) p[9] = -1;
+  Object.assign(wo, { w, had: !!bike.dev, t: 0, on: true, bias: 1, give: bike.dev && !pedalling() ? 0 : 1, hold: false, eased: false, paused: false, i: -1, log: [], lastLog: -1, stall: 0, idle: 0, ready: 0, beeped: 0, cue: 0, ftp: 0, at: performance.now(), say: '', sayTo: 0, trace: [] });
+  $('work').hidden = false; document.body.classList.add('work'); $('wo-use').hidden = true; $('wo-less').hidden = $('wo-more').hidden = $('wo-bias').hidden = $('wo-pause').hidden = $('wo-skip').hidden = false; $('wo-end').textContent = 'End workout'; $('wo-pause').textContent = 'Pause';
+  setWorkouts(false); setMenu(false); setDevices(false); startAudio();
+  if (!bike.dev) workSay('No trainer connected: use ↑ and ↓ to ride to the target', 8); else if (!bike.point || !bike.erg) workSay('Your trainer cannot hold a power here. Ride to the target yourself', 8);
+  drawWork();
+}
+function workFinish(why) {
+  wo.on = false; wo.ended = why; wo.hold = wo.eased = false; bike.at = 0;
+  if (wo.w.test === 'ramp' && why !== 'ended') { const f = WK.rampFTP(wo.log); if (f >= 60) { wo.ftp = f; $('wo-use').textContent = `Use ${f} W`; $('wo-use').hidden = false; } }
+  $('wo-less').hidden = $('wo-more').hidden = $('wo-bias').hidden = $('wo-pause').hidden = $('wo-skip').hidden = true; $('wo-end').textContent = 'Close';
+  if (why === 'ended') { $('work').hidden = true; document.body.classList.remove('work'); toast('Workout ended. The road is yours'); } else beep(1320, 0.5);
+  drawWork();
+}
+const workHide = () => { $('work').hidden = true; document.body.classList.remove('work'); };
+const workClear = () => { wo.on = false; wo.w = null; wo.log = []; wo.ftp = 0; bike.at = 0; workHide(); };
+const workSkip = () => { const p = wo.on && WK.where(wo.w, wo.t); if (p) { wo.t = p.from + p.step.s; wo.beeped = 0; bike.at = Math.min(bike.at, performance.now() - 1000); } };
+
+function stepWorkout() {
+  if (!wo.on) return;
+  const now = performance.now(), dt = Math.min(1, (now - wo.at) / 1000); wo.at = now;      // the real clock, so a slow computer does not make the intervals longer
+  const going = pedalling(), can = ergWatts() !== null, cad = cadNow();
+  // stopped pedalling: the clock waits, and the trainer goes light so that starting again is easy
+  wo.idle = going ? 0 : wo.idle + dt; if (wo.idle > 2.5 || (!wo.t && !going)) wo.hold = true; else if (going && wo.hold) { wo.hold = false; wo.give = 0; wo.stall = 0; }
+  // legs stalling under a held power: let go, and wait for them to come back up
+  if (can && going && !wo.hold && !wo.paused && !st.stopped) {
+    const slow = wo.w.test ? (cad !== null && cad < 60) || st.target < ergWatts() * 0.85 : cad !== null ? cad < 52 : st.target < ergWatts() * 0.55;
+    if (!wo.eased && wo.give >= 1) { wo.stall = slow ? wo.stall + dt : 0; if (wo.stall > (wo.w.test ? 5 : 2.5)) { wo.stall = 0; if (wo.w.test) { workFinish('test'); return; } wo.eased = true; wo.ready = 0; } }
+    else if (wo.eased) { wo.ready = (cad !== null ? cad > 68 : st.target > FTP * 0.3) ? wo.ready + dt : 0; if (wo.ready > 1.5) wo.eased = false; }
+  } else if (!can) wo.eased = false;
+  const light = wo.hold || wo.paused || wo.eased; wo.give = light ? Math.max(0, wo.give - dt * 2) : Math.min(1, wo.give + dt / 6);
+  if (wo.hold || wo.paused || st.stopped) return;
+  const was = wo.t ? WK.where(wo.w, wo.t) : null; wo.t += dt; const p = WK.where(wo.w, wo.t);
+  if (!p) { workFinish('done'); return; }
+  if (p.i !== wo.i) { wo.i = p.i; wo.beeped = 0; if (was) beep(990, 0.42); if (p.i || now > wo.sayTo) workSay(`${WK.stepName(p.step)}: ${wkWatts(p.step)} for ${spell(p.step.s)}`, 4); }
+  const n = Math.ceil(p.left); if (n <= 3 && n !== wo.beeped && p.step.s >= 10) { wo.beeped = n; beep(660, 0.12); }
+  while (wo.w.cues && wo.cue < wo.w.cues.length && wo.w.cues[wo.cue][0] <= wo.t) { if (wo.w.cues[wo.cue][0] > wo.t - 5) workSay(wo.w.cues[wo.cue][1], 8); wo.cue++; }
+  const sec = Math.floor(wo.t); if (sec !== wo.lastLog) { wo.lastLog = sec; const want = workWant(); wo.log.push([p.i, st.power, hrNow(), want]); wo.trace.push([wo.t, st.power]); }
+}
+
+// the picture of a workout: a block for each interval, as tall as its power and coloured by how hard it is
+const wkShape = w => { const T = WK.length(w), top = Math.max(1.05, WK.peak(w)); let x = 0; return `<svg viewBox="0 0 220 40" preserveAspectRatio="none" aria-hidden="true">` + w.steps.map(s => { const x0 = x, x1 = x += s.s / T * 220, y = p => (40 - p / top * 39).toFixed(1), a = s.free ? 0.5 : s.a, b = s.free ? 0.5 : s.b; return `<path d="M${(x0 + 0.25).toFixed(2)} 40V${y(a)}L${Math.max(x0 + 0.3, x1 - 0.35).toFixed(2)} ${y(b)}V40Z" fill="${WK.tone(s.free ? null : Math.max(a, b))}"/>`; }).join('') + '</svg>'; };
+function drawStrip() {
+  const c = $('wo-strip'), k = Math.min(2, devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (!W) return; if (c.width !== Math.round(W * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+  const g = c.getContext('2d'), T = WK.length(wo.w), top = Math.max(1.12, WK.peak(wo.w) * 1.1), X = t => t / T * W, Y = p => H - p / top * H; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+  const now = X(Math.min(T, wo.t));
+  for (const past of [false, true]) { g.save(); g.beginPath(); g.rect(past ? 0 : now, 0, past ? now : W - now, H); g.clip(); g.globalAlpha = past ? 0.95 : 0.5; let t = 0;
+    for (const s of wo.w.steps) { const a = s.free ? 0.5 : s.a * wo.bias, b = s.free ? 0.5 : s.b * wo.bias, x0 = X(t), x1 = X(t += s.s); g.fillStyle = WK.tone(s.free ? null : Math.max(s.a, s.b)); g.beginPath(); g.moveTo(x0, H); g.lineTo(x0, Y(a)); g.lineTo(Math.max(x0 + 0.6, x1 - 0.8), Y(b)); g.lineTo(Math.max(x0 + 0.6, x1 - 0.8), H); g.fill(); } g.restore(); }
+  // what you actually rode, drawn over it
+  if (wo.trace.length > 1) { const each = Math.max(1, Math.floor(wo.trace.length / W)); g.beginPath(); for (let i = 0; i < wo.trace.length; i += each) { let s = 0, n = 0; for (let j = i; j < Math.min(wo.trace.length, i + each); j++) { s += wo.trace[j][1]; n++; } const x = X(wo.trace[i][0]), y = Math.max(1, Y(s / n / FTP)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.lineJoin = 'round'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 3; g.stroke(); g.shadowBlur = 0; }
+  g.fillStyle = '#fff'; g.fillRect(Math.min(W - 2, now - 1), 0, 2, H);
+}
+function drawWork() {
+  if (!wo.w || $('work').hidden) return;
+  drawStrip(); $('wo-now').textContent = Math.round(st.power); const line = $('wo-line'), now = performance.now();
+  if (!wo.on) { $('wo-left').textContent = 'Done'; $('wo-name').textContent = wo.w.name; $('wo-want').textContent = '–'; $('wo-now').classList.remove('off'); line.className = 'say'; line.textContent = wo.ftp ? `Your FTP comes out at ${wo.ftp} W. Now spin easy for a few minutes` : wo.w.test ? 'Too short to work out an FTP this time' : 'Well ridden. Spin easy, then stop the ride to see how it went'; return; }
+  const p = WK.where(wo.w, wo.t); if (!p) return; const want = workWant(), next = wo.w.steps[p.i + 1];
+  $('wo-left').textContent = clockTime(Math.ceil(p.left)); $('wo-name').textContent = WK.stepName(p.step); $('wo-want').textContent = want === null ? 'Free' : Math.round(want); $('wo-bias').textContent = Math.round(wo.bias * 100) + ' %';
+  $('wo-now').classList.toggle('off', want !== null && wo.t > 8 && p.into > 6 && !wo.hold && Math.abs(st.power - want) > Math.max(12, want * 0.08));
+  const note = wo.paused ? 'Paused' : trainerLost() ? 'Lost the trainer. The workout waits while it reconnects' : wo.hold ? (wo.t ? 'Waiting for you. Start pedalling to carry on' : 'Start pedalling when you are ready') : wo.eased ? 'Eased off. Spin your legs back up and it will come back' : now < wo.sayTo && wo.say ? wo.say : '';
+  line.className = note ? 'say' : ''; line.textContent = note || (next ? `Next: ${WK.stepName(next)}, ${wkWatts(next)}, ${spell(next.s)}` : 'Last one') + ` · ${clockTime(WK.length(wo.w) - wo.t)} to go`;
+}
+$('wo-less').addEventListener('click', () => nudge(-1)); $('wo-more').addEventListener('click', () => nudge(1)); $('wo-skip').addEventListener('click', workSkip);
+$('wo-pause').addEventListener('click', () => { wo.paused = !wo.paused; $('wo-pause').textContent = wo.paused ? 'Carry on' : 'Pause'; drawWork(); });
+$('wo-use').addEventListener('click', () => { setFTP(wo.ftp); $('wo-use').hidden = true; toast(`FTP set to ${FTP} W`); });
+{ const b = $('wo-end'); let t = 0; const calm = () => { clearTimeout(t); b.textContent = wo.on ? 'End workout' : 'Close'; }; b.addEventListener('click', () => { if (!wo.on) { workHide(); return; } if (b.textContent === 'End now?') { calm(); workFinish('ended'); } else { b.textContent = 'End now?'; t = setTimeout(calm, 3500); } }); }
+
+// the picker
+let wkPick = null, wkMine = readMine();
+const wkAll = () => [...wkMine, ...WK.LIBRARY];
+const wkTip = () => { $('wk-tip').textContent = ftpKnown ? 'Every target is worked out from your FTP. If a workout feels wrong, − and + change it as you ride.' : 'Set your FTP first: the most power you could hold for about an hour. Not sure? Ride the ramp test and it will work it out.'; wkAbout(); };
+const wkAbout = bad => { const el = $('wk-about'), w = wkPick; el.className = bad ? 'bad' : ''; $('wk-go').disabled = !w; $('wk-drop').hidden = !w || !w.mine;
+  if (bad) { el.textContent = bad; return; } if (!w) { el.textContent = 'Choose a workout.'; return; }
+  const top = w.steps.filter(s => !s.free).reduce((m, s) => Math.max(m, s.a, s.b), 0); el.textContent = `${w.about || 'From your own file.'}${top && !w.test ? ` Hardest part: ${Math.round(top * FTP)} W.` : ''}`; };
+function wkDraw() { const box = $('wk-list'); box.textContent = ''; for (const w of wkAll()) { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('small'); b.className = 'card' + (wkPick === w ? ' on' : ''); b.innerHTML = wkShape(w); n.textContent = w.name; s.textContent = (w.test ? 'about 20 min' : Math.round(WK.length(w) / 60) + ' min') + (w.mine ? ' · yours' : ''); b.append(n, s); b.addEventListener('click', () => { wkPick = w; wkDraw(); wkAbout(); }); b.addEventListener('dblclick', () => workStart(w)); box.append(b); } }
+const setWorkouts = open => { $('workouts').hidden = !open; $('workbtn').classList.toggle('on', open); if (open) { setMenu(false); setDevices(false); $('help').hidden = true; $('places').hidden = true; $('ftp').value = FTP; wkDraw(); wkTip(); } };
+// The host shows first-time visitors a privacy notice along the bottom, which covered Start on a small window: sit above it while it is there
+const clearNotice = () => { const n = document.querySelector('spacefast-privacy'), h = n ? Math.max(0, innerHeight - n.getBoundingClientRect().top) : 0; $('workouts').style.setProperty('--notice', (h < innerHeight / 2 ? h : 0) + 'px'); };
+setInterval(() => { if (!$('workouts').hidden) clearNotice(); }, 400);
+$('workbtn').addEventListener('click', () => { setWorkouts($('workouts').hidden); clearNotice(); }); $('wk-x').addEventListener('click', () => setWorkouts(false)); $('c').addEventListener('click', () => setWorkouts(false));
+for (const id of ['menubtn', 'devbtn', 'course']) $(id).addEventListener('click', () => setWorkouts(false));
+$('wk-go').addEventListener('click', () => { if (wkPick) { setFTP(+$('ftp').value || FTP); workStart(wkPick); } });
+$('ftp').addEventListener('change', e => setFTP(+e.target.value || FTP)); $('ftpless').addEventListener('click', () => setFTP(FTP - 5)); $('ftpmore').addEventListener('click', () => setFTP(FTP + 5));
+$('workouts').addEventListener('keydown', e => { if (e.key === 'Escape') setWorkouts(false); e.stopPropagation(); });      // typing here is not riding
+$('wk-beep').checked = wo.beep; $('wk-beep').addEventListener('change', e => { wo.beep = e.target.checked; try { localStorage.setItem(BEEP_KEY, wo.beep ? 'on' : 'off'); } catch {} });
+async function wkRead(files) { let bad = ''; for (const f of files) try { const w = WK.readWorkout(await f.text(), f.name, FTP); w.mine = true; w.id = 'mine-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); wkMine = [w, ...wkMine.filter(x => x.name !== w.name || WK.length(x) !== WK.length(w))].slice(0, 60); wkPick = w; } catch (err) { bad = `${f.name}: ${err.message}.`; }
+  try { localStorage.setItem(MINE_KEY, JSON.stringify(wkMine)); } catch { bad ||= 'Opened, but this browser would not keep it for next time.'; } wkDraw(); wkAbout(bad); }
+$('wk-open').addEventListener('click', () => $('wk-file').click()); $('wk-file').addEventListener('change', async e => { await wkRead([...e.target.files]); e.target.value = ''; });
+$('workouts').addEventListener('dragover', e => e.preventDefault()); $('workouts').addEventListener('drop', e => { e.preventDefault(); wkRead([...e.dataTransfer.files]); });
+$('wk-drop').addEventListener('click', () => { wkMine = wkMine.filter(w => w !== wkPick); wkPick = null; try { localStorage.setItem(MINE_KEY, JSON.stringify(wkMine)); } catch {} wkDraw(); wkAbout(); });
+if (GAME || SCENERY !== null) $('workbtn').hidden = true;
+
+// when the ride stops: each hard interval, what was asked and what you did
+function workDone() {
+  const box = $('d-work'), w = wo.w; box.hidden = !w || !wo.log.length; box.textContent = ''; if (box.hidden) return;
+  const all = WK.results(w, wo.log), hard = all.filter(r => r.hard && r.secs >= 5), rows = hard.length ? hard : all.filter(r => r.secs >= 5), hr = rows.some(r => r.hr), b = document.createElement('b'); b.textContent = w.name; box.append(b, ` · ${Math.round(wo.log.length / 60)}${w.test ? '' : ' of ' + Math.round(WK.length(w) / 60)} min${wo.bias !== 1 ? ` at ${Math.round(wo.bias * 100)} %` : ''}`);
+  if (rows.length && !w.test) { const t = document.createElement('table'), put = (tag, cells) => { const r = t.insertRow(); for (const c of cells) { const e = document.createElement(tag); e.textContent = c; r.append(e); } }; put('th', ['', 'Asked', 'Rode', ...(hr ? ['Heart rate'] : [])]); for (const r of rows.slice(0, 24)) put('td', [r.name, r.want === null ? 'free' : r.want + ' W', r.watts + ' W', ...(hr ? [r.hr ? `${r.hr} (top ${r.top})` : '–'] : [])]); box.append(t); }
+  if (wo.ftp) { box.append(document.createElement('br'), `Your FTP comes out at ${wo.ftp} W. `); if (wo.ftp !== FTP || !ftpKnown) { const u = document.createElement('button'); u.textContent = `Use ${wo.ftp} W`; u.onclick = () => { setFTP(wo.ftp); $('wo-use').hidden = true; u.remove(); toast(`FTP set to ${FTP} W`); }; box.append(u); } }
+}
+st.wo = wo; st.workStart = workStart; st.WK = WK; st.setFTP = setFTP; st.cad = cadNow; st.hr = hrNow;      // for testing
+// ?trainer=pretend: a pretend trainer and strap, to try all this without a bike (tools/pretend-trainer.js; not part of the published ride)
+if (new URLSearchParams(location.search).get('trainer') === 'pretend') import('./tools/pretend-trainer.js').then(async m => { const keep = [TRAINER_KEY, HR_KEY].map(k => [k, localStorage.getItem(k)]); window.pretend = m.pretend({ erg: !new URLSearchParams(location.search).has('noerg'), ftmsOnly: new URLSearchParams(location.search).has('ftmsonly') }); await useTrainer(window.pretend.trainer); await useStrap(window.pretend.strap); for (const [k, v] of keep) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); btLabel(); hrLabel(); }).catch(err => console.warn('no pretend trainer', err));
+
 /* ---------- ride log: distance ridden, kept in this browser (localStorage) ---------- */
 {
   const KEY = 'golden-hour-ride-log', MIN = 100;         // rides under 100 m are not kept
@@ -4050,10 +4296,10 @@ st.rejoinKey = REJOIN_KEY;
     + '|^\\s*(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[.!]?\\s*$');
   const gearSaid = m => { const w = m[1] || m[2] || m[3] || m[4], n = NUM[w] || parseInt(w, 10); if (bike.point && n >= 1 && n <= GEARS) setGear(n); };
   // With no trainer taking the gradient there are no gears or hills to change, so up and down, harder and easier move your power instead (as the handlebar buttons do)
-  const shift = d => { if (bike.point) setGear(GEAR + d); else setTarget(st.target + d * 20); };
-  const shifted = () => bike.point ? 'Gear ' + GEAR : 'Power ' + Math.round(st.target) + ' W';
-  const effort = d => { if (bike.point) setHills(HILLS * 100 + d * 20); else setTarget(st.target + d * 20); };
-  const efforted = () => bike.point ? hillsSay() : 'Power ' + Math.round(st.target) + ' W';
+  const shift = d => { if (bike.point || wo.on) setGear(GEAR + d); else setTarget(st.target + d * 20); };
+  const shifted = () => wo.on ? efforted() : bike.point ? 'Gear ' + GEAR : 'Power ' + Math.round(st.target) + ' W';
+  const effort = d => { if (wo.on) nudge(d); else if (bike.point) setHills(HILLS * 100 + d * 20); else setTarget(st.target + d * 20); };
+  const efforted = () => wo.on ? 'Workout at ' + Math.round(wo.bias * 100) + ' %' : bike.point ? hillsSay() : 'Power ' + Math.round(st.target) + ' W';
   st.say = heard => { const hit = WORDS.find(w => w[0].test(heard)); if (hit) hit[2](heard.match(hit[0])); return hit ? (typeof hit[1] === 'function' ? hit[1]() : hit[1]) : null; };   // for testing without a microphone
   const NOW = () => document.querySelector('#wx .on')?.textContent || '';   // the weather actually showing, in case this season has no such weather
   const WORDS = [                      // the first match in what was heard wins
@@ -4080,7 +4326,7 @@ st.rejoinKey = REJOIN_KEY;
     [/\b(restart|start again|start over|new ride|from the start)\b/, 'Back to the start', () => restartRide()],
     [/\b(stop|pause|finish)\b/, 'Stopped', () => stopRide()],
     [/\b(keep riding|carry on|resume|continue|start)\b/, 'Riding', () => resumeRide()],
-    [/\b(skip|forward|ahead)\b/, 'Skip ahead', () => skip(250)],
+    [/\b(skip|forward|ahead)\b/, () => wo.on ? 'Next interval' : 'Skip ahead', () => wo.on ? workSkip() : skip(250)],
     [/\bback\b/, 'Skip back', () => skip(-250)],
     [/\b(hide|hidden)\b/, 'Info hidden', () => setClean(true)],
     [/\b(show|info|display)\b/, 'Info shown', () => setClean(false)]];
@@ -5224,7 +5470,7 @@ function tick() {
   else {
     st.dist += st.v * dt; st.time += dt; st.work += st.power * dt; if (pose.t.y > 0) st.climb += pose.t.y * st.v * dt;
     if (st.time - st.sampled >= 1 && st.track.length < 43200) {          // one point a second for the ride file, up to twelve hours
-      st.sampled = st.time; st.track.push([Date.now(), pose.p.x, pose.p.y, pose.p.z, st.dist, st.v, st.power]);
+      st.sampled = st.time; st.track.push([Date.now(), pose.p.x, pose.p.y, pose.p.z, st.dist, st.v, st.power, hrNow(), cadNow(), wo.on ? Math.max(0, wo.i) : -1]);
     }
   }
   st.s = (st.s + st.v * dt) % LEN;
@@ -5255,6 +5501,7 @@ function tick() {
   const fov = PH.fov || 62 + Math.min(st.v, 20) * 0.75;
   if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
+  stepWorkout();
   stepPacer(dt);
   stepGhost(dt);
   stepLap(dt);
@@ -5304,7 +5551,9 @@ function tick() {
       const g = $('lg-n').textContent, tg = !$('lapgap').hidden && g !== '—' ? (g[0] === '+' ? g.slice(1) + ' ahead of ' : g[0] === '−' ? g.slice(1) + ' behind ' : 'level with ') + $('lg-l').textContent : '';
       $('sb-b').textContent = [st.power.toFixed(0) + ' W', (st.v * 3.6).toFixed(0) + ' km/h', (grade >= 0 ? '+' : '') + grade.toFixed(1) + ' %', tg].filter(Boolean).join(' · ');
     }
-    $('h-gear').hidden = $('gearrow').hidden = $('hills').hidden = !bike.point; // gears and hills only mean something while a trainer is taking the gradient
+    drawWork();
+    { const b = hrNow(), c = cadNow(); $('h-hr').hidden = !hrm.dev; if (hrm.dev) $('h-bpm').textContent = b || '–'; $('h-cad').hidden = c === null; if (c !== null) $('h-rpm').textContent = Math.round(c); }
+    $('h-gear').hidden = $('gearrow').hidden = $('hills').hidden = !bike.point || wo.on; // gears and hills only mean something while a trainer is taking the gradient
     $('h-pacer').hidden = !pacer.on; if (pacer.on) $('h-gap').textContent = gapText();
     $('h-ghost').hidden = !ghost.on; if (ghost.on) $('h-ggap').textContent = ghostGapText();
     $('pwrrow').hidden = !!bike.dev || !TOUCH;              // the power slider only with no trainer to read and no keys to press;
