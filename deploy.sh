@@ -7,6 +7,7 @@
 # Left out on purpose: the old index.v*.html backups, the tools/ scripts, and assets/textures.js
 # (a 21 MB embedded copy of the textures, only needed when the page is opened straight from disk).
 #   ./deploy.sh "message"     publish and make it live
+#   BUILD_ONLY=1 ./deploy.sh  only put dist/ together, to run here with its server:  sf dev --dir dist --port 4199
 # Every publish goes live straight away. (Asking for a preview did not stop a build from the main branch going live.)
 # To undo a bad publish, from dist/:  sf rollback v26   (or whichever version number was live before)
 set -e
@@ -19,13 +20,14 @@ mkdir -p dist/assets/sound && cp assets/sound/*.mp3 dist/assets/sound/      # wo
 cp remote/sf.jsonc remote/package.json remote/remote.html remote/remote-laptop.js dist/
 cp strava.html dist/                                                       # where Strava sends a rider back to after sign-in
 cp lakeside-world.js dist/                                                 # the world for Lakeside Pass (?theme=lakeside)
-cp workouts.js dist/                                                       # the structured workouts
+cp workouts.js together.js dist/                                           # the structured workouts, and riding with friends
 cp alpine-world.js alpine-village.js dist/ && cp assets/alp.bin dist/assets/                 # and for the Alpine Pass (?theme=alpine-pass), with its carved mountain, and its village on the winter evening (?theme=alpine-winter)
 cp remote/server/index.ts dist/server/
 # the ride, with the gear shifter's laptop script added just before </body>
 sed 's|</body>|<script src="remote-laptop.js"></script>\n</body>|' index.html > dist/index.html
 grep -q 'remote-laptop.js' dist/index.html
 printf 'node_modules/\n.spacefast/\n' > dist/.gitignore
+[ -z "$BUILD_ONLY" ] || exit 0
 cd dist
 [ -d .git ] || git init -q -b main
 git add -A

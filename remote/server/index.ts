@@ -10,11 +10,22 @@ const CODE = /^[a-z0-9]{6,12}$/, ACTION = /^(gear[+-]|weather(:[a-z]{3,12})?|pac
 const stravaBack = (ctx: any, host: string) =>
   "https://" + (/^[a-z0-9.-]{4,100}$/.test(host) ? host : (ctx.env.SPACEFAST_SPACE_SLUG || "golden-hour-ride") + ".space.fast") + "/strava.html";
 
+// Riding together. Each rider posts where they are about once a second under the code in their invite link, and gets back where
+// everyone else is. Only a name, a place on the road and what the pedals are doing are kept, and only while the ride goes on:
+// leaving deletes it, and anything left behind (a closed laptop) goes soon after. `who` is the rider's own secret and is never sent
+// to anyone else; the others know them by their place in the group (0 to 7), which is also their jersey colour.
+const ROOM = /^[a-z0-9]{8}$/, WHO = /^[a-z0-9]{16}$/, ROOM_MAX = 8, GONE_MS = 25000, FORGET_MS = 120000;
+const num = (v: unknown, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : 0; };
+const tidyName = (v: unknown) => String(v ?? "").replace(/[\p{C}<>]/gu, "").replace(/\s+/g, " ").trim().slice(0, 16) || "Rider";
+const seenBy = (rows: any[], now: number, who = "") =>
+  rows.filter((r) => r.who !== "*" && r.who !== who && now - Number(r.at) < GONE_MS).map((r) => ({ ...JSON.parse(r.data), slot: Number(r.slot), age: now - Number(r.at) }));
+
 export default capsule({
   name: "golden-hour-ride",
   schema: {
     taps: table({ code: string(), action: string(), at: string() }).index("by_code", ["code"]),
     files: table({ code: string(), part: string(), name: string(), data: string(), at: string() }).index("by_code", ["code"]),
+    riders: table({ room: string(), who: string(), slot: string(), data: string(), at: string() }).index("by_room", ["room"]).index("by_at", ["at"]),
     states: table({ code: string(), data: string(), at: string() }).index("by_code", ["code"]),
   },
   endpoints: {
@@ -67,6 +78,42 @@ export default capsule({
       if (rows.length < of) return json({ file: null });           // still arriving
       rows.sort((a, b) => parseInt(a.part) - parseInt(b.part));
       return json({ file: { name: rows[0].name, data: rows.map((r) => r.data).join(""), at: Number(rows[rows.length - 1].at) } });
+    }),
+    // who is in a group ride, for the invitation to show before you join
+    groupLook: endpoint({ mode: "read", method: "GET", path: "/api/group/look" }, async (ctx, req) => {
+      const q = req.query as any, room = String((q && typeof q.get === "function" ? q.get("room") : q?.room) ?? "");
+      if (!ROOM.test(room)) return json({ ok: false, error: "bad_request" });
+      const now = Date.now(), rows = await ctx.db.riders.withIndex("by_room", (r) => r.eq("room", room)).collect(), set = rows.find((r) => r.who === "*");
+      return json({ ok: true, max: ROOM_MAX, course: set ? JSON.parse(set.data).course : "", together: set ? JSON.parse(set.data).together : true, riders: seenBy(rows, now) });
+    }),
+    groupRide: endpoint({ mode: "write", method: "POST", path: "/api/group/ride" }, async (ctx, req) => {
+      const b = (await req.json()) as any, room = String(b?.room ?? ""), who = String(b?.who ?? "");
+      if (!ROOM.test(room) || !WHO.test(who)) return json({ ok: false, error: "bad_request" });
+      const now = Date.now();
+      let rows = await ctx.db.riders.withIndex("by_room", (r) => r.eq("room", room)).collect();
+      for (const r of rows) if (r.who !== "*" && r.who !== who && now - Number(r.at) > FORGET_MS) await ctx.db.riders.delete(r.id);
+      rows = rows.filter((r) => r.who === "*" || r.who === who || now - Number(r.at) <= FORGET_MS);
+      const mine = rows.find((r) => r.who === who), others = rows.filter((r) => r.who !== "*" && r.who !== who), here = seenBy(rows, now, who);
+      if (b.leave) {
+        if (mine) await ctx.db.riders.delete(mine.id);
+        if (!others.length) for (const r of rows) if (r !== mine) await ctx.db.riders.delete(r.id);       // the last one out
+        return json({ ok: true });
+      }
+      const course = String(b.course ?? "").slice(0, 60), set = rows.find((r) => r.who === "*");
+      let shared = set ? (JSON.parse(set.data) as { course: string; together: boolean }) : { course, together: true };
+      if (shared.course !== course) { if (here.length) return json({ ok: false, error: "course", course: shared.course }); shared = { ...shared, course }; }
+      if (!mine && here.length >= ROOM_MAX) return json({ ok: false, error: "full" });
+      if (typeof b.together === "boolean") shared.together = b.together;
+      if (!set) await ctx.db.riders.insert({ room, who: "*", slot: "", data: JSON.stringify(shared), at: String(now) });
+      else if (set.data !== JSON.stringify(shared) || now - Number(set.at) > 600000) await ctx.db.riders.update(set.id, { data: JSON.stringify(shared), at: String(now) });
+      // a free place in the group. Two who join at the same instant can be given the same one: the later of them moves.
+      const taken = others.map((r) => r.slot), free = () => { for (let i = 0; i < ROOM_MAX; i++) if (!taken.includes(String(i))) return String(i); return String(ROOM_MAX - 1); };
+      const slot = !mine || others.some((r) => r.slot === mine.slot && r.who < who) ? free() : mine.slot;
+      const data = JSON.stringify({ name: tidyName(b.name), pos: num(b.pos, -1e7, 1e7), v: num(b.v, 0, 40), free: num(b.free, 0, 40), w: num(b.w, 0, 2500), c: num(b.c, 0, 250), on: Boolean(b.on), stop: Boolean(b.stop) });
+      if (mine) await ctx.db.riders.update(mine.id, { slot, data, at: String(now) });
+      else await ctx.db.riders.insert({ room, who, slot, data, at: String(now) });
+      if (Math.random() < 0.005) for (const r of await ctx.db.riders.withIndex("by_at", (i) => i.lt("at", String(now - 3600000))).take(50)) await ctx.db.riders.delete(r.id);      // what forgotten rides left behind
+      return json({ ok: true, slot: Number(slot), together: shared.together, riders: here });
     }),
     // Strava. The rider's browser sends the ride to Strava itself; these three only do what needs the app's secret key:
     // say whether Strava is set up, send the rider to Strava's sign-in, and swap the sign-in code (or an old key) for a fresh key.

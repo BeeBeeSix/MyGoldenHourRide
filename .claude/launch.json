@@ -4,8 +4,25 @@
     {
       "name": "ride",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8793"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8793"
+      ],
       "port": 8793,
+      "autoPort": false
+    },
+    {
+      "name": "ride-server",
+      "runtimeExecutable": "sf",
+      "runtimeArgs": [
+        "dev",
+        "--dir",
+        "dist",
+        "--port",
+        "4199"
+      ],
+      "port": 4199,
       "autoPort": false
     }
   ]
